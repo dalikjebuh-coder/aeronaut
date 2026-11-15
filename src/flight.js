@@ -49,7 +49,7 @@ export function initialFlight({lat,lon,altitude=600,heading=0,model='lowWing',on
 export function stepFlight(s, input, dt) {
   dt = clamp(dt,0,0.05);
   const profile=aircraftProfile(s.model);
-  s.throttle=clamp(s.throttle+(input.throttle || 0)*dt*0.28,0,s.engineLimit??1);
+  s.throttle=clamp((Number.isFinite(input.throttleTarget)?input.throttleTarget:s.throttle)+(input.throttle || 0)*dt*0.28,0,s.engineLimit??1);
   const availablePower=s.engineFailure==='right'?.55:s.engineFailure==='single'?.60:1;
   const power=s.enginePower??s.throttle;
   s.enginePower=power+(s.throttle*availablePower-power)*(1-Math.exp(-dt*profile.engineResponse));

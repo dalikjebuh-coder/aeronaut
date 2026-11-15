@@ -67,7 +67,7 @@ const randomStartPlaces=[...new Map([...MISSIONS.map(mission=>mission.location),
 const RADAR_RANGE=20000;
 let viewer,demo,aircraft,cityLabels,tileset,mode='google',ionToken=window.FLYATLAS_CONFIG?.cesiumIonToken||readSavedToken(),state=initialFlight({...DEMO_ORIGIN}),origin={...DEMO_ORIGIN},running=false,paused=false,crashed=false,busy=false,epoch=0;
 let keys=new Set(),lastFrame=0,lastHud=0,lastLabels=0,lastSurface=0,surfaceHeight=0,surfaceFlat=false,trail=[],lastTrail=0,noticeTimer,noticeLock=0;
-const mobileControls=installMobileControls({joystick:$('flightJoystick'),thumb:$('flightJoystickThumb'),buttons:document.querySelectorAll('.flight-throttle button'),enabled:()=>running&&!paused&&!crashed&&!busy});
+const mobileControls=installMobileControls({joystick:$('flightJoystick'),thumb:$('flightJoystickThumb'),throttle:$('flightThrottle'),throttleTrack:$('flightThrottleTrack'),throttleValue:$('flightThrottleValue'),enabled:()=>running&&!paused&&!crashed&&!busy});
 let cameraMotion=!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,lastStallBeep=-Infinity;
 try{const saved=localStorage.getItem('aeronaut.cameraMotion');if(saved!==null)cameraMotion=saved==='true';}catch{}
 let flightCameraMode='chase';
@@ -574,7 +574,7 @@ function updateHUD(){
   updateLandingNotice();
   $('speedDisplay').textContent=Math.round(state.speed*3.6);$('altitudeDisplay').textContent=Math.round(state.altitude).toLocaleString('cs-CZ');
   engineAudio.setThrottle(state.enginePower,state.speed);
-  $('climbDisplay').textContent=(state.verticalSpeed>=0?'+':'')+state.verticalSpeed.toFixed(1);$('throttleDisplay').textContent=Math.round(state.throttle*100);$('powerFill').style.height=`${state.throttle*100}%`;
+  $('climbDisplay').textContent=(state.verticalSpeed>=0?'+':'')+state.verticalSpeed.toFixed(1);$('throttleDisplay').textContent=Math.round(state.throttle*100);$('powerFill').style.height=`${state.throttle*100}%`;mobileControls.setThrottle(state.throttle,state.engineLimit??1);
   $('headingDisplay').textContent=`${String(Math.round(state.heading/RAD)%360).padStart(3,'0')}°`;
   $('headingCardinal').textContent=cardinalDirection(state.heading);
   $('timeDisplay').textContent=`${String(Math.floor(state.elapsed/60)).padStart(2,'0')}:${String(Math.floor(state.elapsed%60)).padStart(2,'0')}`;$('distanceDisplay').textContent=`${(state.distance/1000).toFixed(1)} km`;
@@ -627,7 +627,7 @@ function updateFlightFeedback(){
     engineAudio.stallWarning();lastStallBeep=state.elapsed;
   }
 }
-function input(){return{roll:Math.max(-1,Math.min(1,Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))+mobileControls.axes.roll)),pitch:Math.max(-1,Math.min(1,Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))+mobileControls.axes.pitch)),throttle:Number(keys.has('KeyW')||mobileControls.power.has('powerUp'))-Number(keys.has('KeyS')||mobileControls.power.has('powerDown'))};}
+function input(){return{roll:Math.max(-1,Math.min(1,Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))+mobileControls.axes.roll)),pitch:Math.max(-1,Math.min(1,Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))+mobileControls.axes.pitch)),throttle:Number(keys.has('KeyW'))-Number(keys.has('KeyS')),throttleTarget:mobileControls.takeThrottleTarget()};}
 function tick(now){
   const dt=lastFrame?(now-lastFrame)/1000:0;lastFrame=now;
   if(running&&!paused&&!busy){

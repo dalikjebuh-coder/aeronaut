@@ -139,7 +139,7 @@ test('Do menu ends live, paused, crashed and photo flights and restores the firs
       viewer:{camera:{frustum:{fov:1}},scene:{screenSpaceCameraController:{enableInputs:false}},resize:()=>{}},
       aircraft:{show:true},updateCamera:()=>{},overview:()=>events.push('overview'),
       restart:()=>{},toggleSound:()=>{},setFlightMenuVisible:visible=>{$('pauseOverlay').hidden=!visible;},
-      updateLandingNotice:()=>{},mobileControls:{power:new Set(['powerUp']),reset(){this.power.clear();}}
+      updateLandingNotice:()=>{},mobileControls:{pending:true,reset(){this.pending=false;}}
     });
     vm.runInContext(`
       let menuStep=3,running=true,paused=scenario==='paused'||scenario==='photo',crashed=scenario==='crashed',flightOrbit={};
@@ -153,7 +153,7 @@ test('Do menu ends live, paused, crashed and photo flights and restores the firs
     $('endButton').onclick();
     assert.equal(vm.runInContext('running||paused||crashed',context),false,scenario);
     assert.equal(vm.runInContext('menuStep',context),1,scenario);
-    assert.equal(vm.runInContext('keys.size+mobileControls.power.size',context),0,scenario);
+    assert.equal(vm.runInContext('keys.size+Number(mobileControls.pending)',context),0,scenario);
     assert.equal(vm.runInContext('photo.active',context),false,scenario);
     assert.equal(vm.runInContext('flightOrbit',context),null,scenario);
     assert.equal(vm.runInContext('aircraft.show',context),false,scenario);

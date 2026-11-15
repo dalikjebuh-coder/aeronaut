@@ -4,11 +4,14 @@ export function joystickVector(x,y,radius){
   return {x:x*scale/radius,y:y*scale/radius};
 }
 
-export function installMobileControls({joystick,thumb,buttons,enabled=()=>true}){
+export function installMobileControls({joystick,thumb,throttle,throttleTrack,throttleValue,enabled=()=>true}){
   let joystickPointer=null;
-  const buttonPointers=new Map();
+  let throttlePointer=null;
+  let throttleTarget=null;
+  let throttleLevel=0;
+  let committedThrottle=0;
+  let maxThrottle=1;
   const axes={roll:0,pitch:0};
-  const power=new Set();
   joystick.addEventListener('contextmenu',event=>event.preventDefault());
   function move(event){
     if(event.pointerId!==joystickPointer)return;
@@ -34,32 +37,68 @@ export function installMobileControls({joystick,thumb,buttons,enabled=()=>true})
     thumb.style.transform='translate(0,0)';
   }
   for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,releaseJoystick);
-  for(const button of buttons){
-    button.addEventListener('contextmenu',event=>event.preventDefault());
-    button.addEventListener('pointerdown',event=>{
-      if(!enabled()||buttonPointers.has(button))return;
-      event.preventDefault();
-      buttonPointers.set(button,event.pointerId);
-      button.setPointerCapture(event.pointerId);
-      power.add(button.dataset.control);
-    });
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,event=>{
-      if(buttonPointers.get(button)!==event.pointerId)return;
-      buttonPointers.delete(button);
-      power.delete(button.dataset.control);
-    });
+  function clampThrottle(value){return Math.max(0,Math.min(maxThrottle,value));}
+  function paintThrottle(value){
+    throttleLevel=clampThrottle(value);
+    throttle.style.setProperty('--throttle-position',`${throttleLevel*100}%`);
+    const percent=Math.round(throttleLevel*100);
+    throttle.setAttribute('aria-valuenow',String(percent));
+    throttleValue.textContent=`${percent}%`;
   }
+  function setThrottle(value,limit=1){
+    maxThrottle=Math.max(0,Math.min(1,limit));
+    committedThrottle=clampThrottle(value);
+    throttle.setAttribute('aria-valuemax',String(Math.round(maxThrottle*100)));
+    paintThrottle(committedThrottle);
+  }
+  function moveThrottle(event){
+    if(event.pointerId!==throttlePointer)return;
+    const bounds=throttleTrack.getBoundingClientRect();
+    if(!bounds.height)return;
+    throttleTarget=clampThrottle((bounds.bottom-event.clientY)/bounds.height);
+    paintThrottle(throttleTarget);
+  }
+  throttle.addEventListener('contextmenu',event=>event.preventDefault());
+  throttle.addEventListener('pointerdown',event=>{
+    if(!enabled()||throttlePointer!==null)return;
+    event.preventDefault();
+    throttlePointer=event.pointerId;
+    throttle.setPointerCapture(event.pointerId);
+    moveThrottle(event);
+  });
+  throttle.addEventListener('pointermove',moveThrottle);
+  throttle.addEventListener('pointerup',event=>{
+    if(event.pointerId===throttlePointer)throttlePointer=null;
+  });
+  function cancelThrottle(event){
+    if(event.pointerId!==throttlePointer)return;
+    throttlePointer=null;
+    throttleTarget=null;
+    paintThrottle(committedThrottle);
+  }
+  for(const type of ['pointercancel','lostpointercapture'])throttle.addEventListener(type,cancelThrottle);
+  throttle.addEventListener('keydown',event=>{
+    if(!enabled())return;
+    const change={ArrowUp:.05,ArrowRight:.05,ArrowDown:-.05,ArrowLeft:-.05,PageUp:.1,PageDown:-.1}[event.key];
+    const target=event.key==='Home'?0:event.key==='End'?maxThrottle:Number.isFinite(change)?throttleLevel+change:null;
+    if(target===null)return;
+    event.preventDefault();
+    event.stopPropagation();
+    throttleTarget=clampThrottle(target);
+    paintThrottle(throttleTarget);
+  });
   function reset(){
     const pointer=joystickPointer;
     joystickPointer=null;
     axes.roll=axes.pitch=0;
     thumb.style.transform='translate(0,0)';
     if(pointer!==null&&joystick.hasPointerCapture(pointer))joystick.releasePointerCapture(pointer);
-    for(const [button,id] of buttonPointers){
-      if(button.hasPointerCapture(id))button.releasePointerCapture(id);
-    }
-    buttonPointers.clear();
-    power.clear();
+    const leverPointer=throttlePointer;
+    throttlePointer=null;
+    throttleTarget=null;
+    paintThrottle(committedThrottle);
+    if(leverPointer!==null&&throttle.hasPointerCapture(leverPointer))throttle.releasePointerCapture(leverPointer);
   }
-  return {axes,power,reset};
+  function takeThrottleTarget(){const target=throttleTarget;throttleTarget=null;return target;}
+  return {axes,reset,setThrottle,takeThrottleTarget};
 }
