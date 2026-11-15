@@ -34,6 +34,19 @@ const VOLUME_DISTANCE=12500;
 export function createWeatherEffects(viewer,volumesEnabled=()=>false){
   const C=window.Cesium;
   const collection=viewer.scene.primitives.add(new C.CloudCollection());
+  // Cesium 1.130 emits CloudCollection's translucent draw commands without a
+  // boundingVolume. Browsers without order-independent translucency (notably
+  // iOS Safari) sort those commands by distance and otherwise crash the scene.
+  const nativeCloudUpdate=collection.update;
+  let cloudBounds=new C.BoundingSphere(),nativeCloudsEnabled=true;
+  collection.update=function(frameState){
+    const commands=frameState.commandList;
+    const first=commands.length;
+    nativeCloudUpdate.call(this,frameState);
+    for(let i=first;i<commands.length;i++){
+      if(commands[i].owner===this&&!commands[i].boundingVolume)commands[i].boundingVolume=cloudBounds;
+    }
+  };
   let weather='clear',time='day',lastPosition=null,dirty=true,destroyed=false;
   let layout=[];
   const centers=Array.from({length:VOLUME_LIMIT},()=>new C.Cartesian4());
@@ -100,15 +113,20 @@ export function createWeatherEffects(viewer,volumesEnabled=()=>false){
       p.primitive=cloud;
       cloud.color=p.color;
     }
+    if(layout.length){
+      cloudBounds=C.BoundingSphere.fromPoints(layout.map(cloud=>cloud.position),cloudBounds);
+      cloudBounds.radius+=Math.max(...layout.map(cloud=>Math.max(cloud.width,cloud.height)));
+    }
     // Reuse the GPU collection when flying or switching weather.
     for(let i=layout.length;i<collection.length;i++)collection.get(i).show=false;
-    collection.show=layout.length>0;
+    collection.show=nativeCloudsEnabled&&layout.length>0;
     updateVolumes();
   }
   const removeUpdate=viewer.scene.preUpdate.addEventListener(update);
   return {
     primitives:[collection],
     volume,
+    disableNativeClouds(){if(!nativeCloudsEnabled)return false;nativeCloudsEnabled=false;collection.show=false;return true;},
     setConditions(nextWeather,nextTime){weather=nextWeather;time=nextTime;dirty=true;},
     destroy(){if(destroyed)return;destroyed=true;removeUpdate();viewer.scene.primitives.remove(collection);}
   };

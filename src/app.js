@@ -659,7 +659,7 @@ async function init(){
     loading('Spouštím 3D prostředí…',{completed:0,total:3,description:'Připravuji svět a hangár'});
     if(!C)throw new Error('Cesium missing');
     C.Ion.defaultAccessToken='';
-    viewer=new C.Viewer('cesiumContainer',{scene3DOnly:true,baseLayer:false,baseLayerPicker:false,geocoder:false,animation:false,timeline:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:false,skyBox:false,shadows:false,contextOptions:{webgl:{alpha:false}}});
+    viewer=new C.Viewer('cesiumContainer',{scene3DOnly:true,baseLayer:false,baseLayerPicker:false,geocoder:false,animation:false,timeline:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:false,skyBox:false,shadows:false,showRenderLoopErrors:false,contextOptions:{webgl:{alpha:false}}});
     loading('3D zobrazení připraveno',{completed:1,total:3,description:'Připravuji svět a hangár'});
     // skyBox:false also omits Cesium's default Sun primitive.
     viewer.scene.sun=new C.Sun();
@@ -670,7 +670,19 @@ async function init(){
     viewer.scene.globe.baseColor=C.Color.fromCssColorString('#7a9466');viewer.scene.globe.enableLighting=false;viewer.scene.globe.depthTestAgainstTerrain=true;
     viewer.scene.backgroundColor=C.Color.fromCssColorString('#a4c3ca');viewer.scene.fog.density=0.00012;viewer.resolutionScale=Math.min(devicePixelRatio,1.5)/devicePixelRatio;
     viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=30;
-    viewer.scene.renderError.addEventListener(()=>loadingScreen.fail('3D zobrazení se zastavilo','Zkus obnovit stránku v prohlížeči s podporou WebGL. Pokud problém trvá, zavři ostatní 3D aplikace.'));
+    let cloudRecoveryAttempted=false;
+    viewer.scene.renderError.addEventListener((scene,error)=>{
+      const detail=String(error?.stack||error?.message||error);
+      if(!cloudRecoveryAttempted&&/boundingVolume[^\n]*distanceSquaredTo/.test(detail)&&weatherEffects?.disableNativeClouds()){
+        cloudRecoveryAttempted=true;
+        // CesiumWidget stops its own loop before raising renderError. Restart
+        // on the next task after the faulty cloud commands have been hidden.
+        setTimeout(()=>{viewer.cesiumWidget.useDefaultRenderLoop=true;scene.requestRender();notice('3D zobrazení bylo obnoveno. Mraky jsou dočasně vypnuté.',6000);},0);
+        return;
+      }
+      console.error('FlyAtlas rendering failed:',error);
+      loadingScreen.fail('3D zobrazení se zastavilo','Obnov stránku. Pokud problém trvá, zkus tréninkovou krajinu nebo zavři ostatní 3D aplikace.');
+    });
     daylightTint=viewer.scene.postProcessStages.add(new C.PostProcessStage({
       name:'flyatlas_daylight',
       uniforms:{

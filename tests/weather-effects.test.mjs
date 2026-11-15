@@ -49,3 +49,39 @@ test('cloud field recycles, follows the camera, changes light and cleans up',()=
     effect.destroy();effect.destroy();assert(removed&&unsubscribed);
   }finally{delete globalThis.window;clouds.destroy();}
 });
+
+test('native cloud draw commands have bounds for Safari translucency sorting and can be disabled after a render fault',()=>{
+  globalThis.window={Cesium:C};
+  const originalUpdate=C.CloudCollection.prototype.update;
+  C.CloudCollection.prototype.update=function(frameState){
+    if(this.show)frameState.commandList.push({owner:this,pass:C.Pass.TRANSLUCENT});
+  };
+  let tick;
+  const viewer={camera:{positionCartographic:C.Cartographic.fromDegrees(16,49,800)},scene:{
+    primitives:{add:collection=>collection,remove(){}},
+    preUpdate:{addEventListener(fn){tick=fn;return()=>{};}}
+  }};
+  let effect;
+  try{
+    effect=createWeatherEffects(viewer);
+    effect.setConditions('partly','day');tick();
+    const cloud=effect.primitives[0],unrelated={owner:{}};
+    const frame={commandList:[unrelated]};
+    cloud.update(frame);
+    assert.equal(frame.commandList.length,2);
+    assert.equal(unrelated.boundingVolume,undefined);
+    const bounds=frame.commandList[1].boundingVolume;
+    assert(bounds.radius>0);
+    assert(Number.isFinite(bounds.distanceSquaredTo(C.Cartesian3.fromDegrees(16,49,800))));
+    assert.equal(effect.disableNativeClouds(),true);
+    assert.equal(effect.disableNativeClouds(),false);
+    effect.setConditions('overcast','night');tick();
+    assert.equal(cloud.show,false);
+    cloud.update(frame);
+    assert.equal(frame.commandList.length,2);
+  }finally{
+    effect?.destroy();
+    C.CloudCollection.prototype.update=originalUpdate;
+    delete globalThis.window;
+  }
+});
