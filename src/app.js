@@ -24,7 +24,7 @@ import {createGeographyGuide} from './geography-guide.js';
 import {achievementCollection,createAchievementGallery,recordCloudTurbulence,recordEngineOutCompletion} from './achievements.js';
 import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js?v=safari-cloud-fix-2';
 import {installFlightUiLayout} from './flight-ui-layout.js';
-import {installMobileControls} from './mobile-controls.js';
+import {installMobileControls} from './mobile-controls.js?v=mobile-lever-20261115';
 import {createLoadingScreen} from './loading-screen.js';
 const $=id=>document.getElementById(id);
 const C=window.Cesium;
