@@ -28,7 +28,7 @@ test('published game resolves its scripts, map workers, photos, models and audio
       assert.match(html,/<meta name="referrer" content="no-referrer-when-downgrade">/, 'Cesium path-restricted tokens require the full HTTPS page referrer');
       for(const [,path] of html.matchAll(/(?:src|href)="(\/[^"#]+)"/g)){
         assert.ok(path.startsWith(basePath),path);
-        await access(join(outDir,path.slice(basePath.length)));
+        await access(join(outDir,new URL(path,'https://flyatlas.invalid').pathname.slice(basePath.length)));
       }
       const sandbox={window:{}};
       vm.runInNewContext(await readFile(join(outDir,'config.js'),'utf8'),sandbox);

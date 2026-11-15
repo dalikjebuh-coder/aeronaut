@@ -22,7 +22,7 @@ import {landingSurfaceFlat} from './landing-surface.js';
 import {createCrashEffect} from './crash-effect.js';
 import {createGeographyGuide} from './geography-guide.js';
 import {achievementCollection,createAchievementGallery,recordCloudTurbulence,recordEngineOutCompletion} from './achievements.js';
-import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js';
+import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js?v=safari-cloud-fix-2';
 import {installFlightUiLayout} from './flight-ui-layout.js';
 import {installMobileControls} from './mobile-controls.js';
 import {createLoadingScreen} from './loading-screen.js';
