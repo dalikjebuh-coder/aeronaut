@@ -20,7 +20,7 @@ test('environment initializes without a Sun primitive, as with Viewer skyBox:fal
   const {controls,scene,apply}=environment(undefined);
   for(const time of ['morning','day','evening','night']){
     controls.timeOfDay.value=time;
-    for(const weather of ['clear','partly','haze','overcast']){
+    for(const weather of ['clear','partly','haze','overcast','rain']){
       controls.weather.value=weather;
       assert.doesNotThrow(()=>apply(),`${time}/${weather}`);
       assert.ok(scene.light instanceof (time==='night'?C.DirectionalLight:C.SunLight));
@@ -34,6 +34,7 @@ test('environment initializes without a Sun primitive, as with Viewer skyBox:fal
 test('an existing Sun primitive is hidden for overcast and restored for clear skies',()=>{
   const {controls,scene,apply}=environment({show:true});
   controls.weather.value='overcast';apply();assert.equal(scene.sun.show,false);
+  controls.weather.value='rain';apply();assert.equal(scene.sun.show,false);
   controls.weather.value='clear';apply();assert.equal(scene.sun.show,true);
 });
 
@@ -47,6 +48,9 @@ test('the Sun is explicitly created and stays hidden at night',()=>{
     assert.equal(tint.uniforms.moon,1,weather);
   }
   controls.weather.value='overcast';apply();
+  assert.equal(tint.uniforms.stars,0);
+  assert.equal(tint.uniforms.moon,0);
+  controls.weather.value='rain';apply();
   assert.equal(tint.uniforms.stars,0);
   assert.equal(tint.uniforms.moon,0);
   controls.weather.value='clear';

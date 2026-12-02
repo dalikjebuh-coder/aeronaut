@@ -6,9 +6,10 @@ const C=createRequire(import.meta.url)('../node_modules/cesium/Build/CesiumUnmin
 
 test('cloud cover increases with weather and stays bounded around worldwide locations',()=>{
   for(const [lat,lon] of [[49,16],[0,179.99],[-40,-179.99],[80,20],[-80,-70]]){
-    const partly=cloudLayout(lat,lon,'partly'),overcast=cloudLayout(lat,lon,'overcast');
+    const partly=cloudLayout(lat,lon,'partly'),overcast=cloudLayout(lat,lon,'overcast'),rain=cloudLayout(lat,lon,'rain');
     assert.equal(cloudLayout(lat,lon,'clear').length,0);
     assert(partly.length>0&&partly.length<overcast.length);
+    assert(rain.length>0&&rain.length<overcast.length);
     assert(overcast.length<=729);
     assert.deepEqual(cloudLayout(lat,lon,'partly'),partly);
     for(const p of overcast){
@@ -42,6 +43,10 @@ test('cloud field recycles, follows the camera, changes light and cleans up',()=
     volumesEnabled=false;tick();
     assert.equal(effect.volume.count,0);
     assert.equal(volumeCloud.show,true);
+    effect.setConditions('rain','day');volumesEnabled=true;tick();
+    assert.equal(effect.volume.count,0);
+    assert.equal(clouds.show,true);
+    volumesEnabled=false;
     viewer.camera.positionCartographic=C.Cartographic.fromDegrees(-74,40,900);tick();
     assert(C.Cartesian3.distance(position,clouds.get(0).position)>1000000);
     effect.setConditions('clear','day');tick();assert.equal(clouds.show,false);

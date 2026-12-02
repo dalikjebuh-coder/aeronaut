@@ -59,7 +59,7 @@ export function getPlayableMission(id,model){
 }
 export const missionStart=mission=>({...mission.route.groundStart||routeStart(mission.route),name:mission.location.name+' · '+mission.title});
 export const TIME_NAMES={morning:'Ráno',day:'Den',evening:'Podvečer',night:'Noc'};
-export const WEATHER_NAMES={clear:'Jasno',partly:'Polojasno',haze:'Opar',overcast:'Zataženo'};
+export const WEATHER_NAMES={clear:'Jasno',partly:'Polojasno',haze:'Opar',overcast:'Zataženo',rain:'Déšť'};
 
 
 // Teaching order is independent of saved unlocks and mission records.

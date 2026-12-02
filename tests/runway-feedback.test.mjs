@@ -41,7 +41,7 @@ test('game loop announces liftoff just once and does not repeat it during the cl
   state.speed=40;state.throttle=state.enginePower=1;
   const context=vm.createContext({state,stepFlight,resolveGroundContact,runwayTransition,input:()=>({pitch:1}),
     runwayEvent:kind=>events.push(kind),landed:noop,crash:()=>assert.fail('unexpected crash'),checkLandingSurface:noop,
-    updateRace:noop,updateFlightFeedback:noop,updateCamera:noop,updateHUD:noop,requestAnimationFrame:noop,geographyGuide:null});
+    updateRace:noop,updateFlightFeedback:noop,updateCamera:noop,updateHUD:noop,requestAnimationFrame:noop,geographyGuide:null,weatherEffects:{}});
   vm.runInContext(`let running=true,paused=false,busy=false,lastFrame=1000,lastSurface=1000,lastHud=2000,lastTrail=0,noticeLock=Infinity,surfaceHeight=100,surfaceFlat=true,mode='demo';`+
     app.slice(app.indexOf('function tick(now){'),app.indexOf('function openDialog(')),context);
   for(let frame=1;frame<=20;frame++)vm.runInContext(`tick(${1000+frame*16})`,context);

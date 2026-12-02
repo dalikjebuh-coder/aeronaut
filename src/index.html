@@ -7,10 +7,10 @@
   <meta name="description" content="FlyAtlas 2: Around the World. Vyber si letadlo, podmínky a místo na světě. Volný let a mise ve 3D letecké hře.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f3c969'/%3E%3Cpath d='M32 9 38 27 55 37 55 42 37 36 36 48 42 53 42 56 32 53 22 56 22 53 28 48 27 36 9 42 9 37 26 27Z' fill='%231d2522'/%3E%3C/svg%3E">
   <link rel="preload" href="/images/hangar-highWing-v1.jpg" as="image"><link rel="preload" href="/images/flyatlas-2-original.png" as="image">
-  <link rel="stylesheet" href="/vendor/Widgets/widgets.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/game-ui.css"><link rel="stylesheet" href="/loading-screen.css"><link rel="stylesheet" href="/horizon.css"><link rel="stylesheet" href="/free-flight.css"><link rel="stylesheet" href="/mission-selection.css"><link rel="stylesheet" href="/destination-globe.css"><link rel="stylesheet" href="/campaign.css"><link rel="stylesheet" href="/mobile-flight.css?v=mobile-lever-20261115"><link rel="stylesheet" href="/brand-logo.css">
+  <link rel="stylesheet" href="/vendor/Widgets/widgets.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/game-ui.css?v=rain-glass-20261202"><link rel="stylesheet" href="/loading-screen.css"><link rel="stylesheet" href="/horizon.css"><link rel="stylesheet" href="/free-flight.css"><link rel="stylesheet" href="/mission-selection.css"><link rel="stylesheet" href="/destination-globe.css"><link rel="stylesheet" href="/campaign.css"><link rel="stylesheet" href="/mobile-flight.css?v=mobile-lever-20261115"><link rel="stylesheet" href="/brand-logo.css">
   <script src="/config.js"></script>
   <script>window.CESIUM_BASE_URL='/vendor/';</script>
-  <script src="/vendor/Cesium.js" defer></script><script src="/app.js?v=mobile-lever-20261115" type="module"></script>
+  <script src="/vendor/Cesium.js" defer></script><script src="/app.js?v=rain-glass-20261202" type="module"></script>
 </head>
 <body class="horizon-ui">
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -121,8 +121,8 @@
             <section id="freeAtmosphere" class="menu-panel atmosphere-panel restored-atmosphere"><div class="panel-heading"><span>02</span><h2>Podmínky letu</h2><small>PODMÍNKY LETU</small></div>
               <label>DENNÍ DOBA</label><select id="timeOfDay" hidden aria-hidden="true"><option value="morning">Ráno</option><option value="day" selected>Den</option><option value="evening">Podvečer</option><option value="night">Noc</option></select>
               <div class="choice-row" role="group" aria-label="Denní doba"><button data-select="timeOfDay" data-choice="morning">Ráno</button><button data-select="timeOfDay" data-choice="day">Den</button><button data-select="timeOfDay" data-choice="evening">Podvečer</button><button data-select="timeOfDay" data-choice="night">Noc</button></div>
-              <label>POČASÍ</label><select id="weather" hidden aria-hidden="true"><option value="clear">Jasno</option><option value="partly">Polojasno</option><option value="haze">Opar</option><option value="overcast">Zataženo</option></select>
-              <div class="choice-row" role="group" aria-label="Počasí"><button class="weather-card" data-select="weather" data-choice="clear"><img src="/images/weather-clear-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Jasno</span></button><button class="weather-card" data-select="weather" data-choice="partly"><img src="/images/weather-clear-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Polojasno</span></button><button class="weather-card" data-select="weather" data-choice="haze"><img src="/images/weather-haze-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Opar</span></button><button class="weather-card" data-select="weather" data-choice="overcast"><img src="/images/weather-overcast-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Zataženo</span></button></div>
+              <label>POČASÍ</label><select id="weather" hidden aria-hidden="true"><option value="clear">Jasno</option><option value="partly">Polojasno</option><option value="haze">Opar</option><option value="overcast">Zataženo</option><option value="rain">Déšť</option></select>
+              <div class="choice-row" role="group" aria-label="Počasí"><button class="weather-card" data-select="weather" data-choice="clear"><img src="/images/weather-clear-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Jasno</span></button><button class="weather-card" data-select="weather" data-choice="partly"><img src="/images/weather-clear-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Polojasno</span></button><button class="weather-card" data-select="weather" data-choice="haze"><img src="/images/weather-haze-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Opar</span></button><button class="weather-card" data-select="weather" data-choice="overcast"><img src="/images/weather-overcast-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Zataženo</span></button><button class="weather-card weather-card-rain" data-select="weather" data-choice="rain"><img src="/images/weather-overcast-v1.jpg" alt="" width="720" height="405" decoding="async"><span>Déšť</span></button></div>
             </section>
   </div>
 </div>
@@ -159,6 +159,7 @@
     </aside>
     <section id="scene" aria-label="3D letecký simulátor">
       <div id="cesiumContainer"></div>
+      <canvas id="rainCanvas" class="rain-layer" aria-hidden="true" hidden></canvas>
       <div id="loading" class="loading" role="status" aria-live="polite" aria-atomic="true">
         <div class="loading-brand" aria-label="FlyAtlas 2: Around the World">
           <span class="loading-orbit" aria-hidden="true"></span>

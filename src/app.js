@@ -22,7 +22,7 @@ import {landingSurfaceFlat} from './landing-surface.js';
 import {createCrashEffect} from './crash-effect.js';
 import {createGeographyGuide} from './geography-guide.js';
 import {achievementCollection,createAchievementGallery,recordCloudTurbulence,recordEngineOutCompletion} from './achievements.js';
-import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js?v=safari-cloud-fix-2';
+import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js?v=rain-glass-20261202';
 import {installFlightUiLayout} from './flight-ui-layout.js';
 import {installMobileControls} from './mobile-controls.js?v=mobile-lever-20261115';
 import {createLoadingScreen} from './loading-screen.js';
@@ -56,7 +56,8 @@ const WEATHER_PRESETS={
   clear:{density:.00012,visualDensity:.15,light:1,sky:0,saturation:1,skySaturation:0,tint:[1,1,1]},
   partly:{density:.00018,visualDensity:.2,light:.96,sky:0,saturation:1,skySaturation:0,tint:[1,1,1]},
   haze:{density:.0013,visualDensity:.5,light:.94,sky:-.03,saturation:.85,skySaturation:-.35,tint:[.98,.98,.96]},
-  overcast:{density:.00065,visualDensity:.35,light:.72,sky:-.15,saturation:.65,skySaturation:-.95,tint:[.86,.89,.93]}
+  overcast:{density:.00065,visualDensity:.35,light:.72,sky:-.15,saturation:.65,skySaturation:-.95,tint:[.86,.89,.93]},
+  rain:{density:.0008,visualDensity:.4,light:.66,sky:-.2,saturation:.6,skySaturation:-1,tint:[.78,.84,.9]}
 };
 function readSavedToken(){try{return localStorage.getItem(TOKEN_STORAGE_KEY)||'';}catch{return'';}}
 function saveToken(value){try{if(value)localStorage.setItem(TOKEN_STORAGE_KEY,value);else localStorage.removeItem(TOKEN_STORAGE_KEY);return true;}catch{return false;}}
@@ -117,15 +118,15 @@ function applyTimeOfDay(place=running?state:selection()){
   viewer.scene.fog.density=weather.density;
   viewer.scene.fog.visualDensityScalar=weather.visualDensity;
   // The evening sky pass draws its own disk and glow behind the terrain.
-  if(viewer.scene.sun)viewer.scene.sun.show=choice!=='night'&&choice!=='evening'&&weatherChoice!=='overcast';
+  if(viewer.scene.sun)viewer.scene.sun.show=choice!=='night'&&choice!=='evening'&&!['overcast','rain'].includes(weatherChoice);
   weatherEffects?.setConditions(weatherChoice,choice);
   // Photogrammetry contains baked daylight; tint it along with the scene.
   daylightTint.uniforms.tint=new C.Cartesian3(...preset.tint.map((value,index)=>value*weather.tint[index]));
   daylightTint.uniforms.saturation=weather.saturation;
-  daylightTint.uniforms.sunset=choice==='evening'&&weatherChoice!=='overcast'?1:0;
+  daylightTint.uniforms.sunset=choice==='evening'&&!['overcast','rain'].includes(weatherChoice)?1:0;
   daylightTint.uniforms.eveningHaze=choice==='evening'?1:0;
   daylightTint.uniforms.nightHaze=choice==='night'?1:0;
-  const nightSky=choice==='night'&&weatherChoice!=='overcast'?1:0;
+  const nightSky=choice==='night'&&!['overcast','rain'].includes(weatherChoice)?1:0;
   daylightTint.uniforms.stars=nightSky;
   daylightTint.uniforms.moon=nightSky;
   const daylightHaze={clear:0.36,partly:0.44};
@@ -630,6 +631,7 @@ function updateFlightFeedback(){
 function input(){return{roll:Math.max(-1,Math.min(1,Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))+mobileControls.axes.roll)),pitch:Math.max(-1,Math.min(1,Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))+mobileControls.axes.pitch)),throttle:Number(keys.has('KeyW'))-Number(keys.has('KeyS')),throttleTarget:mobileControls.takeThrottleTarget()};}
 function tick(now){
   const dt=lastFrame?(now-lastFrame)/1000:0;lastFrame=now;
+  weatherEffects?.updateRain?.(now,running&&!paused&&!busy&&!crashed&&$('weather').value==='rain');
   if(running&&!paused&&!busy){
     const wasOnGround=Boolean(state.onGround);
     stepFlight(state,input(),dt);
@@ -665,7 +667,7 @@ async function init(){
     viewer.scene.sun=new C.Sun();
     viewer.scene.sun.glowFactor=1.4;
     viewer.scene.sunBloom=true;
-    weatherEffects=createWeatherEffects(viewer,()=>running);
+    weatherEffects=createWeatherEffects(viewer,()=>running,$('rainCanvas'));
     installFlightUiLayout({document});
     viewer.scene.globe.baseColor=C.Color.fromCssColorString('#7a9466');viewer.scene.globe.enableLighting=false;viewer.scene.globe.depthTestAgainstTerrain=true;
     viewer.scene.backgroundColor=C.Color.fromCssColorString('#a4c3ca');viewer.scene.fog.density=0.00012;viewer.resolutionScale=Math.min(devicePixelRatio,1.5)/devicePixelRatio;
