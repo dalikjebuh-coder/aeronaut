@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {installFlightUiLayout} from '../src/flight-ui-layout.js';
 import {FLIGHT_CAMERA_MODES} from '../src/flight-camera.js';
+import {hasPilotCockpit} from '../src/pilot-cockpit.js';
 
 const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 
 test('C cycles the flight camera once per press and synchronizes saved and menu selection',()=>{
   const handlers=new Map(),saved=new Map(),buttons=FLIGHT_CAMERA_MODES.map(mode=>({dataset:{flightCamera:mode},setAttribute(name,value){this[name]=value;}}));
   let updates=0;
-  const context=vm.createContext({FLIGHT_CAMERA_MODES,$:()=>({hidden:true}),
+  const context=vm.createContext({FLIGHT_CAMERA_MODES,hasPilotCockpit,$:()=>({hidden:true,value:'fighter'}),
     window:{addEventListener:(name,handler)=>handlers.set(name,handler)},
     document:{activeElement:{tagName:'BODY'},querySelector:()=>null,querySelectorAll:()=>buttons,body:{classList:{contains:()=>true}}},
     localStorage:{setItem:(key,value)=>saved.set(key,value)},stopInspectDrag:()=>{},updateCamera:()=>updates++,notice:()=>{}
@@ -27,6 +28,7 @@ test('C cycles the flight camera once per press and synchronizes saved and menu 
     assert.equal(saved.get('camera'),mode);
   }
   assert.equal(updates,6);
+  assert.equal(buttons.find(button=>button.dataset.flightCamera==='roof').textContent,'Z kabiny');
   assert.equal(vm.runInContext('flightOrbit',context),null);
   for(const flag of ['paused','crashed','busy','photo.active']){
     vm.runInContext(`${flag}=true`,context);press();vm.runInContext(`${flag}=false`,context);

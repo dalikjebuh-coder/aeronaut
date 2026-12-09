@@ -1,6 +1,6 @@
 import {missionRecordKey,readMissionRecord,starsForMedal} from './mission-performance.js';
 import {RAD,EARTH,initialFlight,stepFlight,resolveGroundContact,landingFailureReason,offsetMeters,aircraftProfile,selectFlightAircraft} from './flight.js';
-import {createDemo,createAircraft,DEMO_ORIGIN,demoHeight} from './world.js?v=horizon-cockpit-20261209';
+import {createDemo,createAircraft,DEMO_ORIGIN,demoHeight} from './world.js?v=hornet-cockpit-20261209';
 import {createCityLabels} from './city-labels.js';
 import {createEngineAudio} from './engine-audio.js';
 import {createRunwayFeedback,runwayTransition} from './runway-feedback.js';
@@ -18,7 +18,7 @@ import {createLocationSearch} from './location-search.js';
 import {objectiveType,usesScore,missionBrief,landingApproachMessage,discoveryMessage} from './task-missions.js';
 import {flightFeedback,createTurbulence} from './flight-feedback.js';
 import {FLIGHT_CAMERA_MODES,flightCameraPose,crashCameraPose} from './flight-camera.js';
-import {pilotCameraFov} from './pilot-cockpit.js';
+import {hasPilotCockpit,pilotCameraFov} from './pilot-cockpit.js?v=hornet-cockpit-20261209';
 import {landingSurfaceFlat} from './landing-surface.js';
 import {createCrashEffect} from './crash-effect.js';
 import {createGeographyGuide} from './geography-guide.js';
@@ -997,7 +997,7 @@ function syncFlightCameraButtons(){
     if(camera==='roof')button.textContent=roofCameraLabel();
   });
 }
-function roofCameraLabel(){return $('aircraftModel').value==='highWing'?'Z kabiny':'Nad kabinou';}
+function roofCameraLabel(){return hasPilotCockpit($('aircraftModel').value)?'Z kabiny':'Nad kabinou';}
 function setFlightCameraMode(selected){
   if(!FLIGHT_CAMERA_MODES.includes(selected))return;
   stopInspectDrag();

@@ -1,7 +1,7 @@
 import {RAD,EARTH,offsetMeters,clamp} from './flight.js';
 import {aircraftEffectLevels,createAircraftEffects} from './aircraft-effects.js?v=horizon-cockpit-20261209';
 import {createAircraftShadow} from './aircraft-shadow.js';
-import {createPilotCockpit} from './pilot-cockpit.js';
+import {createPilotCockpit} from './pilot-cockpit.js?v=hornet-cockpit-20261209';
 const C=window.Cesium;
 export const DEMO_ORIGIN={lat:50.0755,lon:14.4378};
 export function localPosition(x,y,z=0,origin=DEMO_ORIGIN){return C.Cartesian3.fromDegrees(origin.lon+x/EARTH/Math.cos(origin.lat*RAD)/RAD,origin.lat+y/EARTH/RAD,z);}
@@ -106,9 +106,12 @@ export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurf
   },()=>source.show);
   let selectedModel='highWing';
   source.surfacePrimitives=effects.surfacePrimitives;
-  const cockpit=createPilotCockpit(C,viewer.scene,()=>({
-    angle:effects.propellerAngle,rpm:aircraftEffectLevels(getState()).propellerRPM
-  }),source.surfacePrimitives);
+  const cockpits={
+    highWing:createPilotCockpit(C,viewer.scene,()=>({
+      angle:effects.propellerAngle,rpm:aircraftEffectLevels(getState()).propellerRPM
+    }),source.surfacePrimitives),
+    fighter:createPilotCockpit(C,viewer.scene,undefined,source.surfacePrimitives,'fighter')
+  };
   source.roofCameraView=()=>{
     const {enu,convert}=basis();
     const {forward,height}=models[selectedModel].roof;
@@ -129,13 +132,14 @@ export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurf
     plane:{plane:new C.Plane(C.Cartesian3.UNIT_X,0),dimensions:new C.CallbackProperty(()=>new C.Cartesian2(1.8*effects.visualScale,1.8*effects.visualScale),false),material:new C.ImageMaterialProperty({image:effects.propellerTexture,transparent:true,color:C.Color.WHITE.withAlpha(.65)})}
   });
   source.setCockpitView=active=>{
-    const inside=cockpit.setVisible(active&&selectedModel==='highWing'&&source.show);
+    const inside=cockpits[selectedModel]?.setVisible(active&&source.show)??false;
     modelEntity.show=!inside;
     exteriorPropeller.show=selectedModel==='highWing'&&!inside;
     return inside;
   };
-  source.cockpitCameraView=()=>cockpit.view(basis(),modelOffset);
+  source.cockpitCameraView=()=>cockpits[selectedModel].view(basis(),modelOffset);
   source.selectModel=kind=>{
+    cockpits[selectedModel]?.setVisible(false);
     selectedModel=Object.hasOwn(models,kind)?kind:'highWing';effects.setModel(selectedModel);
     source.setCockpitView(false);
     const selected=models[selectedModel];
@@ -143,6 +147,9 @@ export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurf
     modelEntity.model.nodeTransformations=selectedModel==='highWing'?{prop:new C.NodeTransformationProperty({rotation:propellerRotation})}:undefined;
     modelOffset=selected.offset;shadow.setModel(selectedModel,modelOffset);source.chaseDistance=selected.chase;
   };
-  source.resetEffects=()=>effects.reset();source.destroy=()=>{cockpit.destroy();effects.destroy();shadow.destroy();};
+  source.resetEffects=()=>effects.reset();source.destroy=()=>{
+    for(const cockpit of Object.values(cockpits))cockpit.destroy();
+    effects.destroy();shadow.destroy();
+  };
   source.show=false;return source;
 }

@@ -84,7 +84,36 @@ test('published cockpit asset includes separate blades and a transparent high-sp
   assert.ok(pilotCameraFov(1/4)<Math.PI/2);
 });
 
-test('aircraft selection only mounts the cockpit on the high wing and restores the exterior',()=>{
+test('Hornet loads the jet interior and uses a centered pilot seat without propeller nodes',async()=>{
+  const readyEvent=new Cesium.Event(),errorEvent=new Cesium.Event();
+  const model={ready:false,show:false,modelMatrix:new Matrix4(),readyEvent,errorEvent};
+  const C={...Cesium,Model:{fromGltfAsync:async options=>{
+    assert.equal(options.url,'/models/hornet-cockpit.glb');
+    return model;
+  }}};
+  const scene={isDestroyed:()=>false,primitives:{add:value=>value,remove(){}}};
+  const originalWindow=globalThis.window;
+  globalThis.window={};
+  try{
+    const cockpit=createPilotCockpit(C,scene,undefined,[],'fighter');
+    assert.equal(cockpit.setVisible(true),false);
+    await new Promise(resolve=>setImmediate(resolve));
+    model.ready=true;
+    readyEvent.raiseEvent();
+    assert.equal(cockpit.setVisible(true),true);
+    const {destination,orientation}=cockpit.view({enu:Matrix4.IDENTITY,convert:(...axes)=>new Cartesian3(...axes)},0);
+    assert.deepEqual(destination,new Cartesian3(0,-.42,1.52));
+    assert.equal(orientation.direction.x,0);
+    assert.ok(orientation.direction.y>.99);
+    assert.ok(orientation.direction.z<0);
+    cockpit.destroy();
+  }finally{
+    if(originalWindow===undefined)delete globalThis.window;
+    else globalThis.window=originalWindow;
+  }
+});
+
+test('aircraft selection displays the appropriate interior and restores the exterior',()=>{
   const world=readFileSync(new URL('../src/world.js',import.meta.url),'utf8');
   const cameraRequests=[];
   const context=vm.createContext({
@@ -92,11 +121,15 @@ test('aircraft selection only mounts the cockpit on the high wing and restores t
     createAircraftShadow:()=>({setModel(){},destroy(){}}),
     createAircraftEffects:()=>({propellerAngle:0,visualScale:1,propellerTexture:'propeller.png',
       surfacePrimitives:[],setModel(){},reset(){},destroy(){}}),
-    createPilotCockpit:()=>({setVisible(value){cameraRequests.push(value);return value;},destroy(){}}),
+    createPilotCockpit:(_C,_scene,_propeller,_surfaces,kind='highWing')=>({
+      setVisible(value){cameraRequests.push([kind,value]);return value;},
+      view(){return kind;},
+      destroy(){}
+    }),
     viewer:{dataSources:{add(){}},scene:{}}
   });
   vm.runInContext(world.slice(world.indexOf('export function createAircraft')).replace('export ','')+
-    '\nthis.aircraft=createAircraft(viewer,()=>({}));',context);
+    '\nthis.aircraft=createAircraft(viewer,()=>({lat:49,lon:16,altitude:400,heading:0,roll:0,pitch:0}));',context);
   const aircraft=context.aircraft;
   const exterior=aircraft.entities.values.find(entity=>entity.model);
   const propeller=aircraft.entities.values.find(entity=>entity.plane);
@@ -107,11 +140,19 @@ test('aircraft selection only mounts the cockpit on the high wing and restores t
   assert.equal(aircraft.setCockpitView(false),false);
   assert.equal(exterior.show,true);
   assert.equal(propeller.show,true);
-  for(const kind of ['lowWing','airliner','fighter']){
+  for(const kind of ['lowWing','airliner']){
     aircraft.selectModel(kind);
     assert.equal(aircraft.setCockpitView(true),false);
-    assert.equal(cameraRequests.at(-1),false);
     assert.equal(exterior.show,true);
     assert.equal(propeller.show,false);
   }
+  aircraft.selectModel('fighter');
+  assert.equal(aircraft.setCockpitView(true),true);
+  assert.equal(aircraft.cockpitCameraView(),'fighter');
+  assert.equal(exterior.show,false);
+  assert.equal(propeller.show,false);
+  aircraft.selectModel('highWing');
+  assert.deepEqual(cameraRequests.slice(-2),[['fighter',false],['highWing',false]]);
+  assert.equal(exterior.show,true);
+  assert.equal(propeller.show,true);
 });

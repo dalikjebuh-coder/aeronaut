@@ -50,7 +50,7 @@ Osobní rekord se ukládá lokálně podle verze trasy, letadla, denní doby a p
 
 ## Ovládání
 
-Šipka nahoru: klesání, šipka dolů: stoupání. Vlevo/vpravo nebo A/D: náklon a zatáčení. W/S: výkon a rychlost podle vybraného letadla, nejvýše 900 km/h. C: pohled zezadu / z kabiny. P nebo mezerník: pauza. R: nový start. Na dotykových zařízeních jsou tlačítka pod přístroji. Ztráta zaměření okna pozastaví let. Hornoplošník má modelovaný kokpit s animovanou vrtulí. Ostatní stroje mají výhled z kamery nad kabinou.
+Šipka nahoru: klesání, šipka dolů: stoupání. Vlevo/vpravo nebo A/D: náklon a zatáčení. W/S: výkon a rychlost podle vybraného letadla, nejvýše 900 km/h. C: pohled zezadu / z kabiny. P nebo mezerník: pauza. R: nový start. Na dotykových zařízeních jsou tlačítka pod přístroji. Ztráta zaměření okna pozastaví let. Hornoplošník má 3D kokpit s animovanou vrtulí a Super Hornet má vlastní 3D kokpit s průhledným HUD a dekorativními přístroji. Citation a Boeing mají kameru nad kabinou.
 
 Při pozastavení se v informačním boxu zobrazí aktuální souřadnice letadla a odkaz do Google Map v nové kartě. Odkaz ukazuje na polohu letadla i během rozhlížení kamerou. V tréninkovém režimu je uvedeno, že souřadnice nereprezentují smyšlenou krajinu.
 
