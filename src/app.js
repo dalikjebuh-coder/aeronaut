@@ -129,6 +129,7 @@ function applyTimeOfDay(place=running?state:selection()){
   daylightTint.uniforms.hazeRange=weather.hazeRange*preset.hazeScale;
   daylightTint.uniforms.saturation=weather.saturation;
   daylightTint.uniforms.sunset=choice==='evening'&&!['overcast','rain'].includes(weatherChoice)?1:0;
+  daylightTint.uniforms.sunsetGround=choice==='evening'&&(weatherChoice==='clear'||weatherChoice==='partly')?1:0;
   daylightTint.uniforms.overcastSky=weatherChoice==='overcast'?1:0;
   daylightTint.uniforms.night=choice==='night'?1:0;
   const nightSky=choice==='night'&&!['overcast','rain'].includes(weatherChoice)?1:0;
@@ -708,7 +709,7 @@ async function init(){
       name:'flyatlas_daylight',
       uniforms:{
         tint:new C.Cartesian3(1,1,1),horizonTint:new C.Cartesian3(.69,.77,.83),hazeRange:65000,
-        saturation:1,sunset:0,sunsetClouds:0,overcastSky:0,night:0,
+        saturation:1,sunset:0,sunsetGround:0,sunsetClouds:0,overcastSky:0,night:0,
         stars:0,moon:0,moonDirection:new C.Cartesian3(1,0,0),
         moonTexture:'/vendor/Assets/Textures/moonSmall.jpg',
         cloudCount:()=>weatherEffects.volume.count,
@@ -724,6 +725,7 @@ async function init(){
         uniform float hazeRange;
         uniform float saturation;
         uniform float sunset;
+        uniform float sunsetGround;
         uniform float sunsetClouds;
         uniform float overcastSky;
         uniform float night;
@@ -750,10 +752,23 @@ async function init(){
           return -sqrt(height*(2.0*radius+height))/(radius+height);
         }
 
+        vec3 gradeSunsetTerrain(vec3 terrain){
+          // Keep the shadows in the map imagery and shift their color separately from the sunlit highlights.
+          float lightness=dot(terrain,vec3(0.2126,0.7152,0.0722));
+          float highlight=smoothstep(0.16,0.72,lightness);
+          vec3 surface=mix(vec3(lightness),terrain,mix(0.68,0.86,highlight));
+          vec3 lighting=mix(vec3(0.58,0.64,0.76),vec3(1.08,0.82,0.59),highlight);
+          return surface*lighting;
+        }
+
         vec3 renderDistanceHaze(vec3 terrain,float depth){
           vec4 eye=czm_windowToEyeCoordinates(gl_FragCoord.xy,depth);
           vec3 offset=eye.xyz/eye.w;
           float distanceToTerrain=length(offset);
+          // Leave the cockpit and nearby aircraft under the scene's existing lighting.
+          if(sunsetGround>0.0 && distanceToTerrain>36.0){
+            terrain=mix(terrain,gradeSunsetTerrain(terrain),smoothstep(36.0,140.0,distanceToTerrain));
+          }
           if(distanceToTerrain<=1000.0)return terrain;
           vec3 ray=czm_inverseViewRotation*normalize(offset);
           vec3 up=normalize(czm_viewerPositionWC);

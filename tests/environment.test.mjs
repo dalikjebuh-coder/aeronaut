@@ -26,6 +26,7 @@ test('environment initializes without a Sun primitive, as with Viewer skyBox:fal
       assert.doesNotThrow(()=>apply(),`${time}/${weather}`);
       assert.ok(scene.light instanceof (time==='night'?C.DirectionalLight:C.SunLight));
       assert.equal(tint.uniforms.overcastSky,weather==='overcast'?1:0,`${time}/${weather}`);
+      assert.equal(tint.uniforms.sunsetGround,time==='evening'&&['clear','partly'].includes(weather)?1:0,`${time}/${weather}`);
       const {horizonTint,hazeRange}=tint.uniforms;
       assert([horizonTint.x,horizonTint.y,horizonTint.z].every(value=>value>0&&value<1),`${time}/${weather}`);
       ranges[weather]=hazeRange;
