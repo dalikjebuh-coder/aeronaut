@@ -6,15 +6,29 @@ const C=createRequire(import.meta.url)('../node_modules/cesium/Build/CesiumUnmin
 
 test('cloud cover increases with weather and stays bounded around worldwide locations',()=>{
   for(const [lat,lon] of [[49,16],[0,179.99],[-40,-179.99],[80,20],[-80,-70]]){
-    const partly=cloudLayout(lat,lon,'partly'),overcast=cloudLayout(lat,lon,'overcast'),rain=cloudLayout(lat,lon,'rain');
+    const partly=cloudLayout(lat,lon,'partly'),overcast=cloudLayout(lat,lon,'overcast');
+    const haze=cloudLayout(lat,lon,'haze'),rain=cloudLayout(lat,lon,'rain');
     assert.equal(cloudLayout(lat,lon,'clear').length,0);
+    assert.equal(cloudLayout(lat,lon,'clear','evening').length,0);
     assert(partly.length>0&&partly.length<overcast.length);
-    assert(rain.length>0&&rain.length<overcast.length);
+    assert(haze.length>0&&haze.length<partly.length);
+    assert(rain.length>partly.length&&rain.length<overcast.length);
     assert(overcast.length<=729);
     assert.deepEqual(cloudLayout(lat,lon,'partly'),partly);
+    const evening=cloudLayout(lat,lon,'partly','evening');
+    assert(evening.length>partly.length&&evening.length<overcast.length);
+    for(const clouds of [evening,haze,rain,overcast]){
+      assert(clouds.filter(cloud=>cloud.altitude<1950).length>clouds.length/2);
+      assert(clouds.some(cloud=>cloud.altitude>=2000));
+    }
+    for(const time of ['morning','evening','night']){
+      assert.deepEqual(cloudLayout(lat,lon,'haze',time),haze);
+      assert.deepEqual(cloudLayout(lat,lon,'rain',time),rain);
+      assert.deepEqual(cloudLayout(lat,lon,'overcast',time),overcast);
+    }
     for(const p of overcast){
       assert(p.lon>=-180&&p.lon<=180&&Math.abs(p.lat)<=90);
-      assert(p.alpha>0&&p.alpha<=1&&p.altitude>=1900);
+      assert(p.alpha>0&&p.alpha<=1&&p.altitude>=1050);
     }
   }
 });
@@ -32,7 +46,7 @@ test('cloud field recycles, follows the camera, changes light and cleans up',()=
     effect.setConditions('partly','day');tick();
     const count=clouds.length;assert(count>0);assert.equal(clouds.get(0).color.red,1);
     effect.setConditions('overcast','night');tick();assert(clouds.length>count);
-    const nightColor=clouds.get(0).color;
+    const nightColor=C.Color.clone(clouds.get(0).color);
     assert(nightColor.red>=.4&&nightColor.blue>nightColor.red&&nightColor.blue<.75);
     const position=C.Cartesian3.clone(clouds.get(0).position);
     viewer.camera.positionWC=C.Cartesian3.fromDegrees(16,49,2800);
@@ -50,7 +64,17 @@ test('cloud field recycles, follows the camera, changes light and cleans up',()=
     viewer.camera.positionCartographic=C.Cartographic.fromDegrees(-74,40,900);tick();
     assert(C.Cartesian3.distance(position,clouds.get(0).position)>1000000);
     effect.setConditions('clear','day');tick();assert.equal(clouds.show,false);
-    effect.setConditions('partly','evening');tick();assert.equal(clouds.show,true);assert(clouds.get(0).color.red>clouds.get(0).color.blue);
+    effect.setConditions('partly','day');tick();
+    const dayScale=C.Cartesian2.clone(clouds.get(0).scale);
+    effect.setConditions('partly','evening');tick();
+    assert.equal(clouds.show,true);
+    const eveningScale=clouds.get(0).scale;
+    assert(eveningScale.x<dayScale.x&&eveningScale.y<dayScale.y);
+    const eveningColor=clouds.get(0).color;
+    assert(eveningColor.blue>eveningColor.red&&eveningColor.red>nightColor.red);
+    viewer.camera.positionWC=C.Cartesian3.fromDegrees(-74,40,900);
+    volumesEnabled=true;tick();
+    assert.equal(effect.volume.count,7);
     effect.destroy();effect.destroy();assert(removed&&unsubscribed);
   }finally{delete globalThis.window;clouds.destroy();}
 });

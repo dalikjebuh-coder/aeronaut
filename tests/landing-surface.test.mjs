@@ -53,12 +53,12 @@ test('steep slopes, ledges and hard touchdowns still fail',()=>{
   assert.match(landingFailureReason({...state,speed:100},true),/vysoká rychlost/);
 });
 
-test('application surface queries exclude aircraft light and trail primitives',()=>{
+test('application surface queries exclude aircraft exhaust and trail primitives',()=>{
   const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
-  const airplane={},lights={},trails={},clouds={};
-  const context=vm.createContext({aircraft:{entities:{values:[airplane]},surfacePrimitives:[lights,trails]},weatherEffects:{primitives:[clouds]},geographyGuide:null,raceView:null,startMarker:null});
+  const airplane={},exhaust={},trails={},clouds={};
+  const context=vm.createContext({aircraft:{entities:{values:[airplane]},surfacePrimitives:[exhaust,trails]},weatherEffects:{primitives:[clouds]},geographyGuide:null,raceView:null,startMarker:null});
   vm.runInContext(app.slice(app.indexOf('function surfaceExclusions(){'),app.indexOf('function terrainSample(')),context);
-  assert.deepEqual(Array.from(vm.runInContext('surfaceExclusions()',context)),[clouds,airplane,lights,trails]);
+  assert.deepEqual(Array.from(vm.runInContext('surfaceExclusions()',context)),[clouds,airplane,exhaust,trails]);
 });
 
 test('touchdown refreshes a stale surface decision even before the sampling interval expires',()=>{

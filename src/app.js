@@ -1,6 +1,6 @@
 import {missionRecordKey,readMissionRecord,starsForMedal} from './mission-performance.js';
 import {RAD,EARTH,initialFlight,stepFlight,resolveGroundContact,landingFailureReason,offsetMeters,aircraftProfile,selectFlightAircraft} from './flight.js';
-import {createDemo,createAircraft,DEMO_ORIGIN,demoHeight} from './world.js';
+import {createDemo,createAircraft,DEMO_ORIGIN,demoHeight} from './world.js?v=horizon-cockpit-20261209';
 import {createCityLabels} from './city-labels.js';
 import {createEngineAudio} from './engine-audio.js';
 import {createRunwayFeedback,runwayTransition} from './runway-feedback.js';
@@ -18,11 +18,12 @@ import {createLocationSearch} from './location-search.js';
 import {objectiveType,usesScore,missionBrief,landingApproachMessage,discoveryMessage} from './task-missions.js';
 import {flightFeedback,createTurbulence} from './flight-feedback.js';
 import {FLIGHT_CAMERA_MODES,flightCameraPose,crashCameraPose} from './flight-camera.js';
+import {pilotCameraFov} from './pilot-cockpit.js';
 import {landingSurfaceFlat} from './landing-surface.js';
 import {createCrashEffect} from './crash-effect.js';
 import {createGeographyGuide} from './geography-guide.js';
 import {achievementCollection,createAchievementGallery,recordCloudTurbulence,recordEngineOutCompletion} from './achievements.js';
-import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js?v=rain-glass-20261202';
+import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js?v=horizon-cockpit-20261209';
 import {installFlightUiLayout} from './flight-ui-layout.js';
 import {installMobileControls} from './mobile-controls.js?v=mobile-lever-20261115';
 import {createLoadingScreen} from './loading-screen.js';
@@ -47,17 +48,17 @@ let missionId='first-takeoff',freeConditions={time:'day',weather:'clear'};
 const currentMission=()=>getPlayableMission(missionId,$('aircraftModel').value);
 const isRace=()=>$('gameMode').value==='missions';
 const DAYLIGHT_PRESETS={
-  morning:{hour:6.5,color:[1,.9,.78],intensity:1.7,sky:-.07,tint:[.98,.92,.85]},
-  day:{hour:12,color:[1,1,1],intensity:2,sky:0,tint:[1,1,1]},
-  evening:{hour:17.72,color:[1,.68,.43],intensity:1.45,sky:-.15,tint:[.98,.84,.74]},
-  night:{hour:0,color:[.58,.7,1],intensity:.7,sky:-.65,tint:[.3,.37,.55]}
+  morning:{hour:6.5,color:[1,.9,.78],intensity:1.7,sky:-.07,tint:[.98,.92,.85],hazeScale:.92},
+  day:{hour:12,color:[1,1,1],intensity:2,sky:0,tint:[1,1,1],hazeScale:1},
+  evening:{hour:17.72,color:[1,.82,.62],intensity:1.45,sky:-.15,tint:[.98,.93,.91],hazeScale:.78},
+  night:{hour:0,color:[.58,.7,1],intensity:.7,sky:-.65,tint:[.3,.37,.55],hazeScale:.67}
 };
 const WEATHER_PRESETS={
-  clear:{density:.00012,visualDensity:.15,light:1,sky:0,saturation:1,skySaturation:0,tint:[1,1,1]},
-  partly:{density:.00018,visualDensity:.2,light:.96,sky:0,saturation:1,skySaturation:0,tint:[1,1,1]},
-  haze:{density:.0013,visualDensity:.5,light:.94,sky:-.03,saturation:.85,skySaturation:-.35,tint:[.98,.98,.96]},
-  overcast:{density:.00065,visualDensity:.35,light:.72,sky:-.15,saturation:.65,skySaturation:-.95,tint:[.86,.89,.93]},
-  rain:{density:.0008,visualDensity:.4,light:.66,sky:-.2,saturation:.6,skySaturation:-1,tint:[.78,.84,.9]}
+  clear:{density:.00012,visualDensity:.15,light:1,sky:0,saturation:1,skySaturation:0,tint:[1,1,1],horizon:[.69,.77,.83],hazeRange:65000},
+  partly:{density:.00018,visualDensity:.2,light:.96,sky:0,saturation:1,skySaturation:0,tint:[1,1,1],horizon:[.69,.77,.83],hazeRange:59000},
+  haze:{density:.0013,visualDensity:.5,light:.94,sky:-.03,saturation:.85,skySaturation:-.35,tint:[.98,.98,.96],horizon:[.72,.77,.80],hazeRange:37000},
+  overcast:{density:.00065,visualDensity:.35,light:.72,sky:-.15,saturation:.65,skySaturation:-.95,tint:[.86,.89,.93],horizon:[.68,.70,.73],hazeRange:39000},
+  rain:{density:.0008,visualDensity:.4,light:.66,sky:-.2,saturation:.6,skySaturation:-1,tint:[.78,.84,.9],horizon:[.60,.65,.71],hazeRange:31000}
 };
 function readSavedToken(){try{return localStorage.getItem(TOKEN_STORAGE_KEY)||'';}catch{return'';}}
 function saveToken(value){try{if(value)localStorage.setItem(TOKEN_STORAGE_KEY,value);else localStorage.removeItem(TOKEN_STORAGE_KEY);return true;}catch{return false;}}
@@ -72,6 +73,7 @@ const mobileControls=installMobileControls({joystick:$('flightJoystick'),thumb:$
 let cameraMotion=!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,lastStallBeep=-Infinity;
 try{const saved=localStorage.getItem('aeronaut.cameraMotion');if(saved!==null)cameraMotion=saved==='true';}catch{}
 let flightCameraMode='chase';
+let cockpitFrustum;
 try{const saved=localStorage.getItem(FLIGHT_CAMERA_STORAGE_KEY);if(FLIGHT_CAMERA_MODES.includes(saved))flightCameraMode=saved;}catch{}
 let inspectHeading=0,inspectElevation=.3,inspectDistance=110;
 let flightOrbit=null;
@@ -121,17 +123,18 @@ function applyTimeOfDay(place=running?state:selection()){
   if(viewer.scene.sun)viewer.scene.sun.show=choice!=='night'&&choice!=='evening'&&!['overcast','rain'].includes(weatherChoice);
   weatherEffects?.setConditions(weatherChoice,choice);
   // Photogrammetry contains baked daylight; tint it along with the scene.
-  daylightTint.uniforms.tint=new C.Cartesian3(...preset.tint.map((value,index)=>value*weather.tint[index]));
+  const tint=preset.tint.map((value,index)=>value*weather.tint[index]);
+  daylightTint.uniforms.tint=new C.Cartesian3(...tint);
+  daylightTint.uniforms.horizonTint=new C.Cartesian3(...weather.horizon.map((value,index)=>value*tint[index]));
+  daylightTint.uniforms.hazeRange=weather.hazeRange*preset.hazeScale;
   daylightTint.uniforms.saturation=weather.saturation;
   daylightTint.uniforms.sunset=choice==='evening'&&!['overcast','rain'].includes(weatherChoice)?1:0;
-  daylightTint.uniforms.eveningHaze=choice==='evening'?1:0;
-  daylightTint.uniforms.nightHaze=choice==='night'?1:0;
+  daylightTint.uniforms.overcastSky=weatherChoice==='overcast'?1:0;
+  daylightTint.uniforms.night=choice==='night'?1:0;
   const nightSky=choice==='night'&&!['overcast','rain'].includes(weatherChoice)?1:0;
   daylightTint.uniforms.stars=nightSky;
   daylightTint.uniforms.moon=nightSky;
-  const daylightHaze={clear:0.36,partly:0.44};
-  daylightTint.uniforms.daylightHaze=choice==='day'||choice==='morning'?(daylightHaze[weatherChoice]??0):0;
-  daylightTint.uniforms.sunsetClouds=weatherChoice==='partly'?1:weatherChoice==='haze'?.65:.18;
+  daylightTint.uniforms.sunsetClouds=weatherChoice==='partly'?1:weatherChoice==='haze'?.62:0;
   daylightTint.enabled=true;
   viewer.scene.requestRender();
 }
@@ -218,6 +221,7 @@ function showMissionResult({reward,keepRadio=false,newAchievements=[]}){
   $(nextReady?'resultNext':'resultMenu').focus({preventScroll:true});
 }
 function syncControls({keepGlobeView=false}={}){
+  syncFlightCameraButtons();
   const freeGlobe=menuStep===3&&!running&&!isRace()&&mode==='google';
   if(!freeGlobe)mapDraft=null;
   for(const id of ['connectionButton','demoMode','googleMode'])$(id).disabled=busy;
@@ -297,7 +301,7 @@ function endFlight(){
   engineAudio.stop();
   missionRadio.stop();
   document.body.classList.remove('flying','panel-hidden','flight-paused');if(aircraft)aircraft.show=false;
-  if(viewer)viewer.scene.screenSpaceCameraController.enableInputs=true;
+  if(viewer){updateCamera();viewer.scene.screenSpaceCameraController.enableInputs=true;}
   syncControls();overview();
 }
 function setMode(next){
@@ -544,6 +548,21 @@ function updateOrbitCamera(pos,heading,elevation,distance,roll=0,minimumHeight=-
   viewer.camera.setView({destination:camera,orientation:{heading,pitch:-Math.atan2(height,horizontal),roll}});
 }
 function updateCamera(){
+  if(!viewer||!aircraft)return;
+  const inside=aircraft.setCockpitView(running&&!paused&&!crashed&&!flightOrbit&&flightCameraMode==='roof');
+  const frustum=viewer.camera.frustum;
+  if(inside){
+    cockpitFrustum??={near:frustum.near,fov:frustum.fov};
+    frustum.near=.045;
+    frustum.fov=pilotCameraFov(frustum.aspectRatio);
+    viewer.camera.setView(aircraft.cockpitCameraView());
+    return;
+  }
+  if(cockpitFrustum){
+    ({near:frustum.near,fov:frustum.fov}=cockpitFrustum);
+    cockpitFrustum=undefined;
+  }
+  if(!running)return;
   const {lat,lon,altitude}=state;
   const targetAltitude=crashed&&Number.isFinite(surfaceHeight)?surfaceHeight+(aircraft.chaseDistance||48)*.09:altitude;
   const pos=C.Cartesian3.fromDegrees(lon,lat,targetAltitude);
@@ -688,7 +707,8 @@ async function init(){
     daylightTint=viewer.scene.postProcessStages.add(new C.PostProcessStage({
       name:'flyatlas_daylight',
       uniforms:{
-        tint:new C.Cartesian3(1,1,1),saturation:1,sunset:0,sunsetClouds:0,eveningHaze:0,daylightHaze:0,nightHaze:0,
+        tint:new C.Cartesian3(1,1,1),horizonTint:new C.Cartesian3(.69,.77,.83),hazeRange:65000,
+        saturation:1,sunset:0,sunsetClouds:0,overcastSky:0,night:0,
         stars:0,moon:0,moonDirection:new C.Cartesian3(1,0,0),
         moonTexture:'/vendor/Assets/Textures/moonSmall.jpg',
         cloudCount:()=>weatherEffects.volume.count,
@@ -700,12 +720,13 @@ async function init(){
         uniform sampler2D colorTexture;
         uniform sampler2D depthTexture;
         uniform vec3 tint;
+        uniform vec3 horizonTint;
+        uniform float hazeRange;
         uniform float saturation;
         uniform float sunset;
         uniform float sunsetClouds;
-        uniform float eveningHaze;
-        uniform float daylightHaze;
-        uniform float nightHaze;
+        uniform float overcastSky;
+        uniform float night;
         uniform float stars;
         uniform float moon;
         uniform vec3 moonDirection;
@@ -716,83 +737,113 @@ async function init(){
         float sunsetWarmth(vec3 ray,vec3 up,vec3 sunAzimuth){
           vec3 horizontal=ray-dot(ray,up)*up;
           float towardSun=dot(horizontal,sunAzimuth)/max(length(horizontal),0.001);
-          return smoothstep(-0.18,0.75,towardSun);
+          return smoothstep(0.58,0.98,towardSun);
         }
 
-        vec3 nightHorizonColor(){
-          return vec3(0.66,0.71,0.72)*tint;
+        vec3 sunsetHorizonColor(float towardSun){
+          return mix(vec3(0.49,0.57,0.72),vec3(0.99,0.53,0.34),towardSun*0.78);
+        }
+
+        float horizonElevation(){
+          float height=max(czm_eyeHeight,0.0);
+          float radius=czm_ellipsoidRadii.x;
+          return -sqrt(height*(2.0*radius+height))/(radius+height);
         }
 
         vec3 renderDistanceHaze(vec3 terrain,float depth){
           vec4 eye=czm_windowToEyeCoordinates(gl_FragCoord.xy,depth);
           vec3 offset=eye.xyz/eye.w;
           float distanceToTerrain=length(offset);
-          if(nightHaze>0.0){
-            float haze=0.98*(1.0-exp(-max(distanceToTerrain-2200.0,0.0)/13000.0));
-            return mix(terrain,nightHorizonColor(),haze);
-          }
-          if(daylightHaze>0.0){
-            float haze=daylightHaze*(1.0-exp(-max(distanceToTerrain-2800.0,0.0)/16500.0));
-            return mix(terrain,vec3(0.66,0.75,0.80)*tint,haze);
-          }
-          // Keep nearby ground clear and soften distant contrast without hiding the terrain.
-          float haze=0.94*(1.0-exp(-max(distanceToTerrain-1800.0,0.0)/10800.0));
+          if(distanceToTerrain<=1000.0)return terrain;
           vec3 ray=czm_inverseViewRotation*normalize(offset);
-          vec3 sun=czm_inverseViewRotation*czm_sunDirectionEC;
           vec3 up=normalize(czm_viewerPositionWC);
-          vec3 sunAzimuth=normalize(sun-dot(sun,up)*up);
-          float warmth=sunsetWarmth(ray,up,sunAzimuth)*sunset;
-          vec3 hazeColor=mix(vec3(0.57,0.51,0.47),vec3(0.73,0.44,0.32),warmth);
-          // Carry the red sky tint into the distant haze directly below it.
-          float redHaze=smoothstep(0.22,0.90,warmth)*smoothstep(-0.16,-0.025,dot(ray,up));
-          hazeColor=mix(hazeColor,vec3(0.79,0.32,0.24),redHaze);
-          return mix(terrain,hazeColor,haze);
+          // Near the ground the visible horizon is closer, so blend shallow sightlines sooner.
+          float nearHorizon=1.0-smoothstep(0.01,0.06,abs(dot(ray,up)-horizonElevation()));
+          float altitudeFade=smoothstep(60.0,1100.0,czm_eyeHeight);
+          float shallowRange=mix(3800.0,30000.0,altitudeFade);
+          float range=mix(hazeRange,min(hazeRange,shallowRange),nearHorizon);
+          float hazeStart=mix(2200.0,1000.0,nearHorizon*(1.0-altitudeFade));
+          float haze=smoothstep(hazeStart,range,distanceToTerrain);
+          vec3 air=horizonTint;
+          if(sunset>0.0){
+            vec3 sun=czm_inverseViewRotation*czm_sunDirectionEC;
+            vec3 sunAzimuth=normalize(sun-dot(sun,up)*up);
+            air=sunsetHorizonColor(sunsetWarmth(ray,up,sunAzimuth));
+          }
+          return mix(terrain,air,haze*0.98);
         }
 
-        vec3 renderSunset(vec3 sky,vec2 uv){
-          vec4 eye=czm_inverseProjection*vec4(uv*2.0-1.0,1.0,1.0);
-          vec3 ray=czm_inverseViewRotation*normalize(eye.xyz);
+        float distantCloudDensity(vec3 ray,vec3 up,vec3 along,float height){
+          // Project onto a horizontal layer so distant clouds shrink and flatten.
+          vec3 across=cross(up,along);
+          vec3 cloudPoint=vec3(dot(ray,across)*4.8,dot(ray,along)*6.8,0.0)/(height+0.07)+vec3(3.2,1.8,2.4);
+          float coverage=cloudNoise(cloudPoint*0.24+vec3(3.1,7.6,1.3));
+          float detail=cloudNoise(cloudPoint*2.7+vec3(8.7,3.8,1.5));
+          float detailFade=smoothstep(0.04,0.18,height);
+          return 0.72*cloudNoise(cloudPoint)+0.28*mix(0.5,detail,detailFade)+0.24*(coverage-0.5);
+        }
+
+        float distantCloudFade(float height){
+          return smoothstep(0.02,0.085,height)*(1.0-smoothstep(0.42,0.78,height));
+        }
+
+        vec3 renderOvercastSky(vec3 sky,vec3 ray,vec3 up){
+          float height=dot(ray,up);
+          float upperSky=smoothstep(0.0,0.65,height);
+          vec3 graySky=mix(vec3(0.68,0.70,0.73),vec3(0.49,0.53,0.59),upperSky);
+          vec3 color=mix(graySky*tint,sky,0.25);
+          if(height>0.02 && height<0.78){
+            vec3 axis=abs(up.z)<0.99?vec3(0.0,0.0,1.0):vec3(1.0,0.0,0.0);
+            vec3 along=normalize(axis-dot(axis,up)*up);
+            float wisps=distantCloudDensity(ray,up,along,height);
+            float cloud=smoothstep(0.34,0.58,wisps);
+            float denseCloud=smoothstep(0.40,0.76,wisps);
+            vec3 shadow=mix(vec3(0.55,0.58,0.63),vec3(0.37,0.42,0.49),denseCloud);
+            color=mix(color,shadow*tint,cloud*distantCloudFade(height)*0.88);
+          }
+          return color;
+        }
+
+        vec3 renderSunset(vec3 sky,vec3 ray,vec3 up,float skyFade){
           vec3 sun=czm_inverseViewRotation*czm_sunDirectionEC;
-          vec3 up=normalize(czm_viewerPositionWC);
           float height=dot(ray,up);
           float sunHeight=dot(sun,up);
-          float horizon=smoothstep(-0.035,0.012,height);
-          float alignment=max(0.0,dot(ray,sun));
           vec3 sunAzimuth=normalize(sun-sunHeight*up);
-          float warmHalf=sunsetWarmth(ray,up,sunAzimuth);
-          float nearSun=pow(alignment,170.0);
-          float upperSky=smoothstep(0.025,0.64,height);
-          vec3 orange=mix(vec3(0.92,0.21,0.065),vec3(1.0,0.62,0.24),upperSky);
-          vec3 color=mix(sky,orange,warmHalf*horizon*(1.0-upperSky)*0.86);
-          color=mix(color,vec3(1.0,0.53,0.13),nearSun*horizon*0.7);
-
-          // Use angular coordinates so wisps keep their proportions across the sky.
-          vec3 across=cross(up,sunAzimuth);
-          float azimuth=atan(dot(ray,across),dot(ray,sunAzimuth));
-          vec3 cloudPoint=vec3(azimuth*12.0,height*110.0,2.4);
-          float wisps=0.65*cloudNoise(cloudPoint)
-                     +0.25*cloudNoise(cloudPoint*2.6)
-                     +0.10*cloudNoise(cloudPoint*6.4);
-          float cloud=smoothstep(0.46,0.65,wisps)*warmHalf*horizon*(1.0-upperSky)*sunsetClouds;
-          vec3 cloudColor=mix(vec3(0.24,0.12,0.13),vec3(0.70,0.30,0.16),nearSun*0.7);
-          color=mix(color,cloudColor,cloud*0.68);
+          float towardSun=sunsetWarmth(ray,up,sunAzimuth);
+          float horizon=smoothstep(-0.09,0.006,height);
+          float upperSky=smoothstep(0.0,0.65,height);
+          vec3 coolSky=mix(vec3(0.49,0.57,0.72),vec3(0.18,0.28,0.53),upperSky);
+          // Keep the horizon glow narrow and let it fade into blue above the Sun.
+          float glowHeight=1.0-smoothstep(0.018,0.28,height);
+          float glow=towardSun*horizon*glowHeight;
+          vec3 warmSky=mix(vec3(0.99,0.53,0.34),vec3(0.89,0.59,0.65),smoothstep(0.0,0.18,height));
+          vec3 color=mix(mix(coolSky,sky,0.16),warmSky,glow*0.84);
+          color=mix(sunsetHorizonColor(towardSun),color,skyFade);
 
           // Angular size keeps the disk round at different fields of view.
           float angle=acos(clamp(dot(ray,sun),-1.0,1.0));
           float disk=1.0-smoothstep(0.0075,0.0096,angle);
-          float halo=exp(-angle*43.0);
           float visible=smoothstep(-0.01,0.003,sunHeight);
-          color=mix(color,vec3(1.0,0.67,0.20),halo*visible*(1.0-cloud*0.65)*0.82);
-          return mix(color,vec3(1.0,0.94,0.63),disk*visible*(1.0-cloud*0.55));
+          float halo=exp(-angle*22.0)*visible*horizon;
+          color=mix(color,vec3(1.0,0.78,0.36),halo*0.84);
+          color=mix(color,vec3(1.0,0.96,0.76),disk*visible);
+
+          if(sunsetClouds>0.0 && height>0.02 && height<0.78){
+            float wisps=distantCloudDensity(ray,up,sunAzimuth,height);
+            float cloud=smoothstep(0.46,0.64,wisps);
+            float rim=1.0-smoothstep(0.49,0.65,wisps);
+            float backlight=towardSun*(1.0-smoothstep(0.06,0.40,height));
+            float denseCloud=smoothstep(0.48,0.78,wisps);
+            vec3 shadow=mix(vec3(0.38,0.40,0.55),vec3(0.25,0.27,0.42),denseCloud);
+            vec3 cloudColor=mix(shadow,vec3(0.99,0.49,0.55),backlight*mix(0.22,1.0,rim));
+            color=mix(color,cloudColor,cloud*sunsetClouds*distantCloudFade(height)*0.92);
+          }
+          return color;
         }
 
-        vec3 renderNightSky(vec3 sky,vec2 uv){
-          vec4 eye=czm_inverseProjection*vec4(uv*2.0-1.0,1.0,1.0);
-          vec3 ray=czm_inverseViewRotation*normalize(eye.xyz);
-          float elevation=dot(ray,normalize(czm_viewerPositionWC));
+        vec3 renderNightSky(vec3 sky,vec3 ray,float elevation){
           float horizon=smoothstep(0.005,0.20,elevation);
           sky*=mix(1.0,0.58,smoothstep(0.0,0.65,elevation));
-          sky=mix(nightHorizonColor(),sky,smoothstep(-0.015,0.12,elevation));
           if(stars>0.0){
             vec2 coordinates=vec2(atan(ray.y,ray.x)/czm_twoPi+0.5,
                                   asin(clamp(ray.z,-1.0,1.0))/czm_pi+0.5);
@@ -831,15 +882,24 @@ async function init(){
           float gray=dot(color.rgb,vec3(0.2126,0.7152,0.0722));
           vec3 rgb=mix(vec3(gray),color.rgb,saturation)*tint;
           float depth=texture(depthTexture,v_textureCoordinates).r;
-          if(sunset>0.0 && depth>=1.0){
-            rgb=renderSunset(rgb,v_textureCoordinates);
-          }else if(nightHaze>0.0 && depth>=1.0){
-            rgb=renderNightSky(rgb,v_textureCoordinates);
-          }else if((eveningHaze>0.0||daylightHaze>0.0||nightHaze>0.0) && depth<1.0){
+          if(depth>=1.0){
+            vec4 eye=czm_inverseProjection*vec4(v_textureCoordinates*2.0-1.0,1.0,1.0);
+            vec3 ray=czm_inverseViewRotation*normalize(eye.xyz);
+            vec3 up=normalize(czm_viewerPositionWC);
+            float elevation=dot(ray,up);
+            float skyFade=smoothstep(0.01,0.105,elevation-horizonElevation());
+            if(sunset>0.0){
+              rgb=renderSunset(rgb,ray,up,skyFade);
+            }else{
+              if(overcastSky>0.0)rgb=renderOvercastSky(rgb,ray,up);
+              else if(night>0.0)rgb=renderNightSky(rgb,ray,elevation);
+              rgb=mix(horizonTint,rgb,skyFade);
+            }
+          }else{
             rgb=renderDistanceHaze(rgb,depth);
           }
           if(cloudCount>0){
-            rgb=renderCloudVolumes(rgb,v_textureCoordinates,depth,tint);
+            rgb=renderCloudVolumes(rgb,v_textureCoordinates,depth,tint,sunset);
           }
           out_FragColor=vec4(rgb,color.a);
         }`
@@ -850,7 +910,7 @@ async function init(){
     try{const saved=localStorage.getItem(WEATHER_STORAGE_KEY);$('weather').value=Object.hasOwn(WEATHER_PRESETS,saved)?saved:'clear';}catch{$('weather').value='clear';}
     $('weather').onchange=()=>{try{localStorage.setItem(WEATHER_STORAGE_KEY,$('weather').value);}catch{}applyTimeOfDay();};
     raceView=createRaceView(viewer,race,()=>state);
-    demo=createDemo(viewer);demo.boundary.show=false;aircraft=createAircraft(viewer,()=>state,()=>surfaceHeight,(lat,lon)=>mode==='demo'?viewer.scene.sampleHeight(C.Cartographic.fromDegrees(lon,lat),surfaceExclusions())??demo.surface(lat,lon):terrainSample(lat,lon),()=>$('timeOfDay').value);cityLabels=createCityLabels(viewer);
+    demo=createDemo(viewer);demo.boundary.show=false;aircraft=createAircraft(viewer,()=>state,()=>surfaceHeight,(lat,lon)=>mode==='demo'?viewer.scene.sampleHeight(C.Cartographic.fromDegrees(lon,lat),surfaceExclusions())??demo.surface(lat,lon):terrainSample(lat,lon));cityLabels=createCityLabels(viewer);
     loading('Svět připraven',{completed:2,total:3,description:'Dokončuji přípravu menu'});
     crashEffect=createCrashEffect(viewer);
     geographyGuide=createGeographyGuide(viewer,{document,onPause:()=>{if(running&&!paused&&!crashed)pauseFlight(true);}});
@@ -930,7 +990,14 @@ $('photoReset').onclick=resetPhotoCamera;$('photoCapture').onclick=savePhoto;
 $('photoHideControls').onclick=()=>setPhotoControlsHidden(true);$('photoRestoreControls').onclick=()=>setPhotoControlsHidden(false);
 $('cameraMotion').checked=cameraMotion;
 $('cameraMotion').onchange=()=>{cameraMotion=$('cameraMotion').checked;try{localStorage.setItem('aeronaut.cameraMotion',String(cameraMotion));}catch{}updateCamera();};
-function syncFlightCameraButtons(){document.querySelectorAll('[data-flight-camera]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.flightCamera===flightCameraMode)));}
+function syncFlightCameraButtons(){
+  document.querySelectorAll('[data-flight-camera]').forEach(button=>{
+    const camera=button.dataset.flightCamera;
+    button.setAttribute('aria-pressed',String(camera===flightCameraMode));
+    if(camera==='roof')button.textContent=roofCameraLabel();
+  });
+}
+function roofCameraLabel(){return $('aircraftModel').value==='highWing'?'Z kabiny':'Nad kabinou';}
 function setFlightCameraMode(selected){
   if(!FLIGHT_CAMERA_MODES.includes(selected))return;
   stopInspectDrag();
@@ -942,7 +1009,7 @@ function setFlightCameraMode(selected){
 }
 function cycleFlightCamera(){
   setFlightCameraMode(FLIGHT_CAMERA_MODES[(FLIGHT_CAMERA_MODES.indexOf(flightCameraMode)+1)%FLIGHT_CAMERA_MODES.length]);
-  notice('Kamera: '+({chase:'Za letadlem',distant:'Z dálky',overhead:'Shora',front:'Zepředu',cinematic:'Filmová kamera',roof:'Nad kabinou'})[flightCameraMode],1500);
+  notice('Kamera: '+({chase:'Za letadlem',distant:'Z dálky',overhead:'Shora',front:'Zepředu',cinematic:'Filmová kamera',roof:roofCameraLabel()})[flightCameraMode],1500);
 }
 syncFlightCameraButtons();
 document.querySelectorAll('[data-flight-camera]').forEach(button=>button.onclick=()=>setFlightCameraMode(button.dataset.flightCamera));

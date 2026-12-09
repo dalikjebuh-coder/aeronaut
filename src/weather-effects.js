@@ -2,15 +2,17 @@ import {createRainEffect} from './rain-effects.js';
 
 // Native Cesium clouds: one bounded collection, with stable world positions.
 const RAD=Math.PI/180;
-const COVERAGE={clear:0,partly:.32,haze:.12,overcast:1,rain:.48};
+const COVERAGE={clear:0,partly:.32,haze:.21,overcast:1,rain:.68};
 function noise(x,y,seed=0){const n=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453;return n-Math.floor(n);}
-export function cloudLayout(lat,lon,weather){
-  const coverage=COVERAGE[weather]??0;
+export function cloudLayout(lat,lon,weather,time='day'){
+  const eveningPartly=weather==='partly'&&time==='evening';
+  const coverage=eveningPartly?.54:COVERAGE[weather]??0;
   if(!coverage||!Number.isFinite(lat)||!Number.isFinite(lon))return [];
-  const overcast=weather==='overcast',dark=overcast||weather==='rain';
+  const overcast=weather==='overcast',dark=darkWeather(weather),haze=weather==='haze';
+  const hasLowLayer=eveningPartly||haze||dark;
   const band=Math.round(Math.max(-85,Math.min(85,lat))/5)*5;
-  const dy=dark?.026:.032,dx=dy/Math.cos(band*RAD);
-  const cx=Math.round(lon/dx),cy=Math.round(lat/dy),cellRadius=overcast?13:10;
+  const dy=overcast?.022:dark?.026:.032,dx=dy/Math.cos(band*RAD);
+  const cx=Math.round(lon/dx),cy=Math.round(lat/dy),cellRadius=overcast?13:dark?12:10;
   const clouds=[];
   for(let y=cy-cellRadius;y<=cy+cellRadius;y++)for(let x=cx-cellRadius;x<=cx+cellRadius;x++){
     if(noise(x,y)>=coverage)continue;
@@ -22,10 +24,15 @@ export function cloudLayout(lat,lon,weather){
     const alpha=Math.max(0,Math.min(1,(32000-distance)/6500));
     if(alpha===0)continue;
     const size=noise(x,y,3);
+    // Keep some high clouds, with a lower layer visible from the usual starting altitude.
+    const lowCloud=hasLowLayer&&noise(x,y,6)<.72;
+    const elevation=noise(x,y,4);
+    const altitude=lowCloud?(dark?1050:1200)+elevation*750:(dark?1900:2700)+elevation*650;
+    const scale=lowCloud||eveningPartly||haze?.67:1;
     clouds.push({lat:latitude,lon:((longitude+180)%360+360)%360-180,
-      altitude:(dark?1900:2700)+noise(x,y,4)*650,
-      width:(dark?6200:2600)+size*(dark?2300:2400),
-      height:(dark?1000:850)+size*650,alpha,slice:.36+noise(x,y,5)*.2});
+      altitude,
+      width:((dark?6200:2600)+size*(dark?2300:2400))*scale,
+      height:((dark?1000:850)+size*650)*scale,alpha,slice:.36+noise(x,y,5)*.2});
   }
   return clouds;
 }
@@ -75,7 +82,7 @@ export function createWeatherEffects(viewer,volumesEnabled=()=>false,rainCanvas)
         if(distance<VOLUME_DISTANCE)visibleVolumes.push({cloud,distance});
       }
       visibleVolumes.sort((a,b)=>a.distance-b.distance);
-      const limit=weather==='overcast'?VOLUME_LIMIT:5;
+      const limit=weather==='overcast'?VOLUME_LIMIT:weather==='partly'&&time==='evening'?7:5;
       const cutoff=visibleVolumes[limit]?.distance??VOLUME_DISTANCE;
       for(const {cloud,distance} of visibleVolumes.slice(0,limit)){
         const weight=Math.min(1,(VOLUME_DISTANCE-distance)/3500,(cutoff-distance)/900);
@@ -104,8 +111,8 @@ export function createWeatherEffects(viewer,volumesEnabled=()=>false,rainCanvas)
     const lat=position.latitude/RAD,lon=position.longitude/RAD;
     if(!dirty&&lastPosition&&Math.hypot(lat-lastPosition.lat,(lon-lastPosition.lon)*Math.cos(lat*RAD))<.006){updateVolumes();return;}
     lastPosition={lat,lon};dirty=false;
-    layout=cloudLayout(lat,lon,weather);
-    const shade=time==='night'?[.60,.63,.70]:time==='evening'?[1,.79,.63]:time==='morning'?[1,.9,.79]:[1,1,1];
+    layout=cloudLayout(lat,lon,weather,time);
+    const shade=time==='night'?[.60,.63,.70]:time==='evening'?[.86,.82,.94]:time==='morning'?[1,.9,.79]:[1,1,1];
     const gray=weather==='overcast'?.8:weather==='rain'?.72:1;
     for(let i=0;i<layout.length;i++){
       const p=layout[i],cloud=i<collection.length?collection.get(i):collection.add();
@@ -172,7 +179,7 @@ export const cloudVolumeShader=`
     return (p-vertical)/radius+vertical/height;
   }
 
-  vec3 renderCloudVolumes(vec3 background,vec2 uv,float depth,vec3 tint){
+  vec3 renderCloudVolumes(vec3 background,vec2 uv,float depth,vec3 tint,float sunset){
     vec4 eye=czm_inverseProjection*vec4(uv*2.0-1.0,1.0,1.0);
     vec3 ray=czm_inverseViewRotation*normalize(eye.xyz);
     vec3 sun=czm_inverseViewRotation*czm_sunDirectionEC;
@@ -183,6 +190,8 @@ export const cloudVolumeShader=`
     }
     float transmission=1.0;
     vec3 scattered=vec3(0.0);
+    vec3 shadowColor=mix(vec3(0.52,0.59,0.67),vec3(0.49,0.52,0.68),sunset);
+    vec3 lightColor=mix(vec3(1.0,0.99,0.97),vec3(1.0,0.70,0.74),sunset);
     for(int i=0;i<${VOLUME_LIMIT};i++){
       if(i>=cloudCount||transmission<0.015)break;
       vec4 cloud=cloudCenters[i];
@@ -209,7 +218,7 @@ export const cloudVolumeShader=`
         float density=smoothstep(0.0,0.48,1.0-length(p)-(1.0-detail)*0.43);
         float opacity=1.0-exp(-density*stepSize*shape.y*0.0055);
         float diffuse=clamp(dot(p,sun)*0.8+0.50,0.0,1.0);
-        vec3 shade=mix(vec3(0.52,0.59,0.67),vec3(1.0,0.99,0.97),diffuse);
+        vec3 shade=mix(shadowColor,lightColor,diffuse);
         scattered+=transmission*opacity*shade*tint;
         transmission*=1.0-opacity;
       }

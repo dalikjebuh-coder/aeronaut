@@ -17,14 +17,21 @@ function environment(sun){
 
 test('environment initializes without a Sun primitive, as with Viewer skyBox:false',()=>{
   assert.match(source,/skyBox:false/);
-  const {controls,scene,apply}=environment(undefined);
+  const {controls,scene,tint,apply}=environment(undefined);
   for(const time of ['morning','day','evening','night']){
     controls.timeOfDay.value=time;
+    const ranges={};
     for(const weather of ['clear','partly','haze','overcast','rain']){
       controls.weather.value=weather;
       assert.doesNotThrow(()=>apply(),`${time}/${weather}`);
       assert.ok(scene.light instanceof (time==='night'?C.DirectionalLight:C.SunLight));
+      assert.equal(tint.uniforms.overcastSky,weather==='overcast'?1:0,`${time}/${weather}`);
+      const {horizonTint,hazeRange}=tint.uniforms;
+      assert([horizonTint.x,horizonTint.y,horizonTint.z].every(value=>value>0&&value<1),`${time}/${weather}`);
+      ranges[weather]=hazeRange;
     }
+    assert(ranges.clear>ranges.partly&&ranges.partly>ranges.overcast);
+    assert(ranges.overcast>ranges.haze&&ranges.haze>ranges.rain&&ranges.rain>2200);
   }
   controls.timeOfDay.value='day';controls.weather.value='clear';apply();
   assert.equal(scene.fog.density,.00012);

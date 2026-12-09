@@ -50,7 +50,7 @@ Osobní rekord se ukládá lokálně podle verze trasy, letadla, denní doby a p
 
 ## Ovládání
 
-Šipka nahoru: klesání, šipka dolů: stoupání. Vlevo/vpravo nebo A/D: náklon a zatáčení. W/S: výkon a rychlost podle vybraného letadla, nejvýše 900 km/h. C: pohled zezadu / z kabiny. P nebo mezerník: pauza. R: nový start. Na dotykových zařízeních jsou tlačítka pod přístroji. Ztráta zaměření okna pozastaví let. Pohled z kabiny je výhled pilota bez modelovaného interiéru.
+Šipka nahoru: klesání, šipka dolů: stoupání. Vlevo/vpravo nebo A/D: náklon a zatáčení. W/S: výkon a rychlost podle vybraného letadla, nejvýše 900 km/h. C: pohled zezadu / z kabiny. P nebo mezerník: pauza. R: nový start. Na dotykových zařízeních jsou tlačítka pod přístroji. Ztráta zaměření okna pozastaví let. Hornoplošník má modelovaný kokpit s animovanou vrtulí. Ostatní stroje mají výhled z kamery nad kabinou.
 
 Při pozastavení se v informačním boxu zobrazí aktuální souřadnice letadla a odkaz do Google Map v nové kartě. Odkaz ukazuje na polohu letadla i během rozhlížení kamerou. V tréninkovém režimu je uvedeno, že souřadnice nereprezentují smyšlenou krajinu.
 
@@ -71,9 +71,9 @@ Při zahájení letu, novém pokusu, dosednutí a odlepení kol zazní stejná r
 
 Při dosednutí a odlepení kol se kamera jemně zatřese. Nastavení Pohyb kamery umožňuje otřesy vypnout.
 
-Modely doplňují vlastní procedurální letové efekty v `src/aircraft-effects.js`: krátké průsvitné víry od konců křídel při větším náklonu a přitažení, jemný výtok za proudovými motory, přídavné spalování Super Hornetu nad 88 % skutečného výkonu motoru, poziční světla a záblesky. Hornoplošník má animovanou vrtuli s průhledným diskem pohybového rozmazání. Dlouhé kondenzační stopy se tvoří až při rychlém proudovém letu ve velké výšce (pozvolný nástup mezi 6 500 a 9 500 m). Jde o vizuální aproximaci bez simulace vlhkosti a teploty atmosféry.
+Modely doplňují krátké průsvitné víry od konců křídel při větším náklonu a přitažení, jemný výtok za proudovými motory a přídavné spalování Super Hornetu nad 88 % skutečného výkonu motoru. Hornoplošník má animovanou vrtuli s průhledným diskem pohybového rozmazání. Dlouhé kondenzační stopy se tvoří až při rychlém proudovém letu ve velké výšce (pozvolný nástup mezi 6 500 a 9 500 m). Jde o vizuální aproximaci bez simulace vlhkosti a teploty atmosféry.
 
-Všechny efekty používají čas letu, proto se v pauze i fotografickém režimu zmrazí. Skrytí letadla v režimu focení skryje také jeho efekty. Nový let, restart a výměna modelu odstraní staré stopy. Efekty používají dvě kolekce, pevný počet 52 světelných a motorových částic a čtyři stopy s omezenou historií; po skončení životnosti se záznamy mažou. Při nastavené preferenci omezeného pohybu se potlačí blikání světel.
+Všechny efekty používají čas letu, proto se v pauze i fotografickém režimu zmrazí. Skrytí letadla v režimu focení skryje také jeho efekty. Nový let, restart a výměna modelu odstraní staré stopy. Vykreslování používá 32 motorových částic a čtyři stopy s omezenou historií.
 
 ## Omezení prototypu
 

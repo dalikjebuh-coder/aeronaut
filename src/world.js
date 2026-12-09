@@ -1,6 +1,7 @@
 import {RAD,EARTH,offsetMeters,clamp} from './flight.js';
-import {createAircraftEffects} from './aircraft-effects.js';
+import {aircraftEffectLevels,createAircraftEffects} from './aircraft-effects.js?v=horizon-cockpit-20261209';
 import {createAircraftShadow} from './aircraft-shadow.js';
+import {createPilotCockpit} from './pilot-cockpit.js';
 const C=window.Cesium;
 export const DEMO_ORIGIN={lat:50.0755,lon:14.4378};
 export function localPosition(x,y,z=0,origin=DEMO_ORIGIN){return C.Cartesian3.fromDegrees(origin.lon+x/EARTH/Math.cos(origin.lat*RAD)/RAD,origin.lat+y/EARTH/RAD,z);}
@@ -63,7 +64,7 @@ export function createDemo(viewer){
   const boundary=entities.add({position:localPosition(0,0,20),ellipse:{semiMajorAxis:5000,semiMinorAxis:5000,fill:false,outline:true,outlineColor:C.Color.fromCssColorString('#dcf4a3').withAlpha(.45),height:20}});
   return {source,terrain,boundary,surface(lat,lon){const{x,y}=offsetMeters(lat,lon,DEMO_ORIGIN);let h=demoHeight(lat,lon);for(const b of footprints)if(Math.abs(x-b.x)<b.width/2+5&&Math.abs(y-b.y)<b.depth/2+5)h=Math.max(h,b.top);return h;}};
 }
-export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurface,getTimeOfDay=()=> 'day'){
+export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurface){
   const source=new C.CustomDataSource('Aircraft');viewer.dataSources.add(source);
   function basis(){
     const s=getState(),h=s.heading,p=s.pitch,r=s.roll;
@@ -84,9 +85,9 @@ export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurf
   },false);
   let modelOffset=-3;
   const shadow=createAircraftShadow(viewer,source,getState,getSurfaceHeight,sampleSurface);
-  const modelEntity=source.entities.add({position:position(()=>[0,0,modelOffset]),orientation,model:{uri:'/models/high-wing-single.glb',scale:1,minimumPixelSize:72,maximumScale:2,runAnimations:false,shadows:C.ShadowMode.ENABLED}});
+  const modelEntity=source.entities.add({position:position(()=>[0,0,modelOffset]),orientation,model:{uri:'/models/high-wing-single.glb?v=horizon-cockpit-20261209',scale:1,minimumPixelSize:72,maximumScale:2,runAnimations:false,shadows:C.ShadowMode.ENABLED}});
   const models={
-    highWing:{uri:'/models/high-wing-single.glb',offset:-3,chase:48,roof:{forward:.65,height:2.8}},
+    highWing:{uri:'/models/high-wing-single.glb?v=horizon-cockpit-20261209',offset:-3,chase:48,roof:{forward:.65,height:2.8}},
     lowWing:{uri:'/models/citation2.glb',offset:0,chase:50,roof:{forward:1.2,height:2.3}},
     airliner:{uri:'/models/b789.glb',offset:5,chase:105,roof:{forward:18,height:2.5}},
     fighter:{uri:'/models/fa18e.glb',offset:0,chase:65,roof:{forward:1.3,height:2.4}}
@@ -102,8 +103,12 @@ export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurf
       up:C.Matrix4.multiplyByPointAsVector(enu,convert(0,0,1),new C.Cartesian3()),
       scale,metersPerPixel
     };
-  },()=>source.show,getTimeOfDay);
+  },()=>source.show);
   let selectedModel='highWing';
+  source.surfacePrimitives=effects.surfacePrimitives;
+  const cockpit=createPilotCockpit(C,viewer.scene,()=>({
+    angle:effects.propellerAngle,rpm:aircraftEffectLevels(getState()).propellerRPM
+  }),source.surfacePrimitives);
   source.roofCameraView=()=>{
     const {enu,convert}=basis();
     const {forward,height}=models[selectedModel].roof;
@@ -119,19 +124,25 @@ export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurf
     };
   };
   const propellerRotation=new C.CallbackProperty(()=>C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z,effects.propellerAngle),false);
-  source.entities.add({
-    show:new C.CallbackProperty(()=>selectedModel==='highWing',false),
+  const exteriorPropeller=source.entities.add({
     position:position(()=>[0,4.4*effects.visualScale,modelOffset+1.2*effects.visualScale]),orientation,
     plane:{plane:new C.Plane(C.Cartesian3.UNIT_X,0),dimensions:new C.CallbackProperty(()=>new C.Cartesian2(1.8*effects.visualScale,1.8*effects.visualScale),false),material:new C.ImageMaterialProperty({image:effects.propellerTexture,transparent:true,color:C.Color.WHITE.withAlpha(.65)})}
   });
+  source.setCockpitView=active=>{
+    const inside=cockpit.setVisible(active&&selectedModel==='highWing'&&source.show);
+    modelEntity.show=!inside;
+    exteriorPropeller.show=selectedModel==='highWing'&&!inside;
+    return inside;
+  };
+  source.cockpitCameraView=()=>cockpit.view(basis(),modelOffset);
   source.selectModel=kind=>{
     selectedModel=Object.hasOwn(models,kind)?kind:'highWing';effects.setModel(selectedModel);
+    source.setCockpitView(false);
     const selected=models[selectedModel];
     modelEntity.model.uri=selected.uri;
     modelEntity.model.nodeTransformations=selectedModel==='highWing'?{prop:new C.NodeTransformationProperty({rotation:propellerRotation})}:undefined;
     modelOffset=selected.offset;shadow.setModel(selectedModel,modelOffset);source.chaseDistance=selected.chase;
   };
-  source.resetEffects=()=>effects.reset();source.destroy=()=>{effects.destroy();shadow.destroy();};
-  source.surfacePrimitives=effects.surfacePrimitives;
+  source.resetEffects=()=>effects.reset();source.destroy=()=>{cockpit.destroy();effects.destroy();shadow.destroy();};
   source.show=false;return source;
 }
