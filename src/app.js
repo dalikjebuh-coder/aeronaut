@@ -1,6 +1,6 @@
 import {missionRecordKey,readMissionRecord,starsForMedal} from './mission-performance.js';
-import {RAD,EARTH,initialFlight,stepFlight,resolveGroundContact,landingFailureReason,offsetMeters,aircraftProfile,selectFlightAircraft} from './flight.js';
-import {createDemo,createAircraft,DEMO_ORIGIN,demoHeight} from './world.js?v=hornet-cockpit-20261209';
+import {RAD,EARTH,GROUND_CLEARANCE,initialFlight,stepFlight,resolveGroundContact,landingFailureReason,offsetMeters,AIRCRAFT_PROFILES,aircraftProfile,selectFlightAircraft} from './flight.js?v=flight-performance';
+import {createDemo,createAircraft,DEMO_ORIGIN,demoHeight} from './world.js?v=flight-performance';
 import {createCityLabels} from './city-labels.js';
 import {createEngineAudio} from './engine-audio.js';
 import {createRunwayFeedback,runwayTransition} from './runway-feedback.js';
@@ -8,7 +8,7 @@ import {captureScenePhoto,photoFilename} from './photo-export.js';
 import {BrnoRace,formatRaceTime} from './brno-race.js';
 import {createRaceView} from './race-view.js';
 import {missionRadarState,cardinalDirection,drawMissionRadar,radarDistance} from './mission-radar.js';
-import {initGameMenu,syncGameMenu,DISPLAY_MISSIONS} from './game-menu.js';
+import {initGameMenu,syncGameMenu,DISPLAY_MISSIONS} from './game-menu.js?v=free-flight-aircraft-20261211';
 import {LOCATIONS,selectedPlace} from './locations.js';
 import {MISSIONS,getMission,getPlayableMission,missionStart} from './missions.js';
 import {createDestinationGlobe} from './destination-globe.js';
@@ -62,8 +62,9 @@ const WEATHER_PRESETS={
 };
 function readSavedToken(){try{return localStorage.getItem(TOKEN_STORAGE_KEY)||'';}catch{return'';}}
 function saveToken(value){try{if(value)localStorage.setItem(TOKEN_STORAGE_KEY,value);else localStorage.removeItem(TOKEN_STORAGE_KEY);return true;}catch{return false;}}
-function readSavedModel(){try{const saved=localStorage.getItem(MODEL_STORAGE_KEY);return isAircraftUnlocked(saved)?saved:'highWing';}catch{return'highWing';}}
-function saveModel(value){try{localStorage.setItem(MODEL_STORAGE_KEY,value);}catch{}}
+function readSavedModel(){try{const saved=localStorage.getItem(MODEL_STORAGE_KEY);return Object.hasOwn(AIRCRAFT_PROFILES,saved)?saved:'highWing';}catch{return'highWing';}}
+let preferredModel=readSavedModel();
+function saveModel(value){preferredModel=value;try{localStorage.setItem(MODEL_STORAGE_KEY,value);}catch{}}
 let menuStep=1,locationKey='brno',customLocation=null,mapDraft=null;
 const randomStartPlaces=[...new Map([...MISSIONS.map(mission=>mission.location),...LOCATIONS].map(place=>[place.name,place])).values()];
 const RADAR_RANGE=20000;
@@ -93,6 +94,13 @@ function updateAircraftHandling(){
   const profile=aircraftProfile($('aircraftModel').value),kmh=value=>Math.round(value*3.6);
   $('aircraftHandling').textContent=`${profile.description}. Maximum ${kmh(profile.maxSpeed)} km/h, vzlet od ${kmh(profile.takeoffSpeed)} km/h.`;
   $('landingLimits').textContent=`Na rovné ploše lze s vybraným letadlem přistát při ${kmh(profile.landingMin)}–${kmh(profile.landingMax)} km/h, klesání do ${profile.landingSink} m/s a téměř vodorovných křídlech. Vzlet od ${kmh(profile.takeoffSpeed)} km/h.`;
+}
+function applyAircraftModel(model){
+  $('aircraftModel').value=model;
+  aircraft.selectModel(model);
+  engineAudio.setModel(model);
+  selectFlightAircraft(state,model);
+  updateAircraftHandling();
 }
 function applyTimeOfDay(place=running?state:selection()){
   if(!viewer||!Number.isFinite(place.lon))return;
@@ -301,6 +309,7 @@ function endFlight(){
   $('pauseOverlay').classList.remove('crashed');
   engineAudio.stop();
   missionRadio.stop();
+  if(aircraft&&!isRace()&&state.model!==preferredModel)applyAircraftModel(preferredModel);
   document.body.classList.remove('flying','panel-hidden','flight-paused');if(aircraft)aircraft.show=false;
   if(viewer){updateCamera();viewer.scene.screenSpaceCameraController.enableInputs=true;}
   syncControls();overview();
@@ -335,7 +344,9 @@ async function prepareGoogle({continueLoading=false}={}){
 async function startFlight(){
   if(busy)return;
   if(running){closeGameMenu();return;}
-  if(!isAircraftUnlocked($('aircraftModel').value)){showError('Toto letadlo se odemkne na vyšší úrovni pilota.');return;}
+  const model=$('aircraftModel').value;
+  if(!Object.hasOwn(AIRCRAFT_PROFILES,model)){showError('Vyber letadlo pro tento let.');return;}
+  if(isRace()&&!isAircraftUnlocked(model)){showError('Toto letadlo se odemkne na vyšší úrovni pilota.');return;}
   if(isRace()&&!isMissionUnlocked(missionId)){showError('Tato mise je zatím zamčená. Dokonči předchozí brněnské mise.');return;}
   if(isRace()&&mode!=='google'){showError('Mise vyžadují připojené Google 3D mapy.');return;}
   exitPhotoMode();
@@ -379,10 +390,10 @@ async function startFlight(){
   }
   geographyGuide.setMissionPlaces(isRace()&&objectiveType(race.route)==='sightseeing'?race.route.gates.map(gate=>gate.placeId):[]);
   applyTimeOfDay(p);
-  origin={lat:p.lat,lon:p.lon};startup={...origin,altitude:ground+450,heading:300,model:$('aircraftModel').value};
+  origin={lat:p.lat,lon:p.lon};startup={...origin,altitude:ground+450,heading:300,model};
   if(isRace()){
     const start=missionStart({...currentMission(),route:race.route});
-    startup.altitude=race.route.groundStart?ground+3:Math.max(start.altitude,ground+80);
+    startup.altitude=race.route.groundStart?ground+GROUND_CLEARANCE:Math.max(start.altitude,ground+80);
     startup.heading=start.heading;startup.onGround=Boolean(race.route.groundStart);
     startup.wind=race.route.wind||null;startup.engineLimit=race.route.engineLimit??1;
     startup.gustStrength=race.route.gustStrength??0;
@@ -544,7 +555,7 @@ function checkLandingSurface(){
   const ground=isRace()?underpassSurface(race.route,state,sampled):sampled;
   surfaceHeight=Number.isFinite(ground)?ground:undefined;
   surfaceFlat=undefined;
-  if(!Number.isFinite(ground)||state.altitude-ground>25&&!state.onGround)return;
+  if(surfaceHeight===undefined||state.onGround||state.altitude>ground+GROUND_CLEARANCE)return;
   surfaceFlat=landingSurfaceFlat(state,ground,terrainSample);
 }
 function landed(){notice('Přistál jsi. Sniž výkon klávesou S; pro vzlet přidej W a při rozjezdu podrž ↓.',6500);}
@@ -685,10 +696,12 @@ function tick(now){
   const dt=lastFrame?(now-lastFrame)/1000:0;lastFrame=now;
   weatherEffects?.updateRain?.(now,running&&!paused&&!busy&&!crashed&&$('weather').value==='rain');
   if(running&&!paused&&!busy){
-    const wasOnGround=Boolean(state.onGround);
+    const wasOnGround=Boolean(state.onGround),previousAltitude=state.altitude;
     stepFlight(state,input(),dt);
-    const atTouchdown=!state.onGround&&Number.isFinite(surfaceHeight)&&state.altitude<=surfaceHeight+5;
-    if(atTouchdown||now-lastSurface>(state.onGround||Number.isFinite(surfaceHeight)&&state.altitude-surfaceHeight<35?100:Math.max(40,250*80/Math.max(state.speed,15)))){
+    const touchdownAltitude=surfaceHeight+GROUND_CLEARANCE;
+    const crossingSurface=!state.onGround&&previousAltitude>touchdownAltitude&&state.altitude<=touchdownAltitude;
+    const surfaceInterval=state.onGround||state.altitude-surfaceHeight<35?100:Math.max(40,250*80/Math.max(state.speed,15));
+    if(crossingSurface||now-lastSurface>surfaceInterval){
       lastSurface=now;
       checkLandingSurface();
       if(now>noticeLock){
@@ -957,18 +970,22 @@ async function init(){
     try{const saved=localStorage.getItem(WEATHER_STORAGE_KEY);$('weather').value=Object.hasOwn(WEATHER_PRESETS,saved)?saved:'clear';}catch{$('weather').value='clear';}
     $('weather').onchange=()=>{try{localStorage.setItem(WEATHER_STORAGE_KEY,$('weather').value);}catch{}applyTimeOfDay();};
     raceView=createRaceView(viewer,race,()=>state);
-    demo=createDemo(viewer);demo.boundary.show=false;aircraft=createAircraft(viewer,()=>state,()=>surfaceHeight,(lat,lon)=>mode==='demo'?viewer.scene.sampleHeight(C.Cartographic.fromDegrees(lon,lat),surfaceExclusions())??demo.surface(lat,lon):terrainSample(lat,lon));cityLabels=createCityLabels(viewer);
+    demo=createDemo(viewer);demo.boundary.show=false;aircraft=createAircraft(viewer,()=>state,()=>surfaceHeight);cityLabels=createCityLabels(viewer);
     loading('Svět připraven',{completed:2,total:3,description:'Dokončuji přípravu menu'});
     crashEffect=createCrashEffect(viewer);
     geographyGuide=createGeographyGuide(viewer,{document,onPause:()=>{if(running&&!paused&&!crashed)pauseFlight(true);}});
     badgeGallery=createAchievementGallery(document,{onPause:()=>{if(running&&!paused&&!crashed)pauseFlight(true);}});
     cityLabels.ready.then(ready=>{if(ready&&mode==='google')cityLabels.update(selection().lat,selection().lon);});
-    $('aircraftModel').value=readSavedModel();
-    $('aircraftModel').onchange=()=>{const choice=$('aircraftModel').value;if(!isAircraftUnlocked(choice)){$('aircraftModel').value='highWing';return;}saveModel(choice);aircraft.selectModel(choice);engineAudio.setModel(choice);selectFlightAircraft(state,choice);updateAircraftHandling();if(isRace()&&!running)applyMission();if(running){lastSurface=0;updateCamera();updateHUD();notice('Letové vlastnosti odpovídají vybranému letadlu.',3000);}};
+    $('aircraftModel').onchange=()=>{
+      const select=$('aircraftModel'),choice=select.value;
+      if(select.disabled||!Object.hasOwn(AIRCRAFT_PROFILES,choice)||(isRace()&&!isAircraftUnlocked(choice))){select.value=state.model;return;}
+      saveModel(choice);
+      applyAircraftModel(choice);
+      if(isRace()&&!running)applyMission();
+      if(running){lastSurface=0;updateCamera();updateHUD();notice('Letové vlastnosti odpovídají vybranému letadlu.',3000);}
+    };
     $('aircraftModel').addEventListener('change',()=>syncControls());
-    aircraft.selectModel($('aircraftModel').value);
-    engineAudio.setModel($('aircraftModel').value);
-    selectFlightAircraft(state,$('aircraftModel').value);updateAircraftHandling();
+    applyAircraftModel(preferredModel);
     resetScene();syncControls();overview();syncSoundButton();
     $('cesiumContainer').addEventListener('pointerdown',event=>{
       if(!running||crashed||busy||photo.drag||event.button!==0||event.target!==viewer.canvas)return;
@@ -1066,6 +1083,8 @@ $('gameMode').onchange=()=>{
   if(running||busy)return;
   race.reset();
   locationSearch?.cancel();
+  const model=isRace()&&!isAircraftUnlocked(preferredModel)?'highWing':preferredModel;
+  if(state.model!==model)applyAircraftModel(model);
   if(isRace()){freeConditions={time:$('timeOfDay').value,weather:$('weather').value};applyMission();}
   else{$('timeOfDay').value=freeConditions.time;$('weather').value=freeConditions.weather;applyTimeOfDay();}
   if(isRace()&&mode!=='google')setMode('google');

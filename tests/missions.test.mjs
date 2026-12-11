@@ -8,11 +8,11 @@ const C=createRequire(import.meta.url)('cesium');
 import {MISSIONS,getMission,getPlayableMission,missionStart,TIME_NAMES,WEATHER_NAMES} from '../src/missions.js';
 import {BrnoRace,gateFrame} from '../src/brno-race.js';
 import {createRaceView} from '../src/race-view.js';
-import {RAD,EARTH} from '../src/flight.js';
+import {RAD,EARTH,AIRCRAFT_PROFILES,initialFlight,selectFlightAircraft} from '../src/flight.js';
 import {DIFFICULTIES,resolveRouteSurface,routeSurfacePoints} from '../src/mission-difficulty.js';
 import {discoveryCone} from '../src/mission-objectives.js';
 import {objectiveType,usesScore,discoveryMessage} from '../src/task-missions.js';
-import {isMissionUnlocked,recordMissionCompletion,BRNO_MISSION_IDS,missionProgress} from '../src/mission-progression.js';
+import {isMissionUnlocked,isAircraftUnlocked,recordMissionCompletion,BRNO_MISSION_IDS,missionProgress} from '../src/mission-progression.js';
 
 function gatePoint(route,index,along,elapsed){
   const {center,normal}=gateFrame(index,route),anchor=route.gates[0];
@@ -148,14 +148,25 @@ test('mission result shows the flown stars and next flight while paused',()=>{
   assert.match($('resultNext').textContent,/Pět tváří Brna/);
   assert.deepEqual(calls,['pause:true','focus:resultNext']);
 });
-test('mission selection fixes conditions, restores free-flight choices and preserves the selected free location',()=>{
+test('switching modes uses eligible mission aircraft and restores the free-flight setup',()=>{
   const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
-  const elements=new Map(['gameMode','timeOfDay','weather'].map(id=>[id,{value:''}]));
+  const elements=new Map(['gameMode','timeOfDay','weather','aircraftModel'].map(id=>[id,{value:''}]));
   const $=id=>elements.get(id);$('gameMode').value='free';$('timeOfDay').value='evening';$('weather').value='haze';
-  const saved=new Map(),storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),key:index=>[...saved.keys()][index]??null,get length(){return saved.size;}};
-  const context=vm.createContext({$,getMission,BrnoRace,DIFFICULTIES,isMissionUnlocked:id=>isMissionUnlocked(id,storage),syncControls(){},overview(){},applyTimeOfDay(){},showError(){},setMode(){throw Error('unexpected source change');}});
-  vm.runInContext(`let running=false,busy=false,mode='google',locationKey='paris',missionId='brno-landing',missionLevel='easy',freeConditions={};const race=new BrnoRace();let raceView;const locationSearch={cancel(){}};const isRace=()=>$('gameMode').value==='missions';const currentMission=()=>getMission(missionId,missionLevel);`+app.slice(app.indexOf("$('gameMode').onchange="),app.indexOf('function setMenuStep(step)')),context);
+  const MODEL_STORAGE_KEY='aeronaut.aircraftModel';
+  const saved=new Map([[MODEL_STORAGE_KEY,'fighter']]),storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),key:index=>[...saved.keys()][index]??null,get length(){return saved.size;}};
+  const aircraft={selectModel(model){this.model=model;}},engineAudio={setModel(model){this.model=model;}};
+  const context=vm.createContext({$,getMission,BrnoRace,DIFFICULTIES,AIRCRAFT_PROFILES,initialFlight,selectFlightAircraft,aircraft,engineAudio,MODEL_STORAGE_KEY,localStorage:storage,
+    isMissionUnlocked:id=>isMissionUnlocked(id,storage),isAircraftUnlocked:model=>isAircraftUnlocked(model,storage),
+    syncControls(){},overview(){},applyTimeOfDay(){},updateAircraftHandling(){},showError(){},setMode(){throw Error('unexpected source change');}});
+  vm.runInContext(app.slice(app.indexOf('function readSavedModel()'),app.indexOf('let menuStep='))
+    +app.slice(app.indexOf('function applyAircraftModel('),app.indexOf('function applyTimeOfDay('))
+    +`let running=false,busy=false,mode='google',locationKey='paris',missionId='brno-landing',missionLevel='easy',freeConditions={};const race=new BrnoRace();let raceView;const locationSearch={cancel(){}};const isRace=()=>$('gameMode').value==='missions';const currentMission=()=>getMission(missionId,missionLevel);const state=initialFlight({lat:0,lon:0});applyAircraftModel(preferredModel);`
+    +app.slice(app.indexOf("$('gameMode').onchange="),app.indexOf('function setMenuStep(step)')),context);
+  const selectedModels=()=>[$('aircraftModel').value,aircraft.model,engineAudio.model,vm.runInContext('state.model',context)];
+  assert.deepEqual(selectedModels(),Array(4).fill('fighter'));
   $('gameMode').value='missions';$('gameMode').onchange();
+  assert.deepEqual(selectedModels(),Array(4).fill('highWing'));
+  assert.equal(storage.getItem(MODEL_STORAGE_KEY),'fighter');
   assert.equal($('timeOfDay').value,'day');assert.equal($('weather').value,'clear');
   vm.runInContext("chooseMission('paris')",context);
   assert.equal(vm.runInContext('missionId',context),'paris','locked missions can be previewed');
@@ -166,6 +177,7 @@ test('mission selection fixes conditions, restores free-flight choices and prese
   assert.equal($('timeOfDay').value,'evening');assert.equal($('weather').value,'partly');
   assert.equal(vm.runInContext('race.route.id',context),getMission('brno-discovery').route.id);
   $('gameMode').value='free';$('gameMode').onchange();
+  assert.deepEqual(selectedModels(),Array(4).fill('fighter'));
   assert.equal($('timeOfDay').value,'evening');assert.equal($('weather').value,'haze');
   assert.equal(vm.runInContext('locationKey',context),'paris');
 });

@@ -176,7 +176,9 @@ test('Do menu ends live, paused, crashed and photo flights and restores the firs
     });
     vm.runInContext(`
       let menuStep=3,running=true,paused=scenario==='paused'||scenario==='photo',crashed=scenario==='crashed',flightOrbit={};
-      const state={},keys=new Set(['KeyW']);
+      const state={model:'highWing'},preferredModel='fighter',keys=new Set(['KeyW']);
+      const isRace=()=>false;
+      function applyAircraftModel(model){state.model=model;}
       const photo={active:scenario==='photo',session:0,savedFov:.8,savedLabels:true,drag:{id:7}};
       function syncControls(){events.push({running,paused,menuStep});}
     `+app.slice(app.indexOf('function stopInspectDrag(){'),app.indexOf('function pauseFlight('))+
@@ -190,6 +192,7 @@ test('Do menu ends live, paused, crashed and photo flights and restores the firs
     assert.equal(vm.runInContext('photo.active',context),false,scenario);
     assert.equal(vm.runInContext('flightOrbit',context),null,scenario);
     assert.equal(vm.runInContext('aircraft.show',context),false,scenario);
+    assert.equal(vm.runInContext('state.model',context),'fighter',scenario);
     assert.equal(vm.runInContext('viewer.scene.screenSpaceCameraController.enableInputs',context),true,scenario);
     assert.ok($('flightUI').hidden&&$('pauseOverlay').hidden,scenario);
     assert.deepEqual([...classes],['horizon-ui'],scenario);

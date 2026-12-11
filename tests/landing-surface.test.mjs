@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {landingSurfaceFlat} from '../src/landing-surface.js';
 import {runwayTransition} from '../src/runway-feedback.js';
-import {AIRCRAFT_PROFILES,RAD,initialFlight,offsetMeters,resolveGroundContact,stepFlight,landingFailureReason} from '../src/flight.js';
+import {AIRCRAFT_PROFILES,GROUND_CLEARANCE,RAD,initialFlight,offsetMeters,resolveGroundContact,stepFlight,landingFailureReason} from '../src/flight.js';
 
 const origin={lat:49.15,lon:16.69};
 const terrain=fn=>(lat,lon)=>{const {x,y}=offsetMeters(lat,lon,origin);return fn(x,y);};
@@ -61,17 +61,34 @@ test('application surface queries exclude aircraft exhaust and trail primitives'
   assert.deepEqual(Array.from(vm.runInContext('surfaceExclusions()',context)),[clouds,airplane,exhaust,trails]);
 });
 
+test('the flight loop only probes the four runway points at contact',()=>{
+  const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
+  const state={...origin,model:'lowWing',altitude:115,heading:0,onGround:false};
+  let samples=0;
+  const context=vm.createContext({state,GROUND_CLEARANCE,isRace:()=>false,landingSurfaceFlat,terrainSample:()=>{samples++;return 100;}});
+  vm.runInContext('let surfaceHeight,surfaceFlat;'+app.slice(app.indexOf('function checkLandingSurface(){'),app.indexOf('function landed()')),context);
+  vm.runInContext('checkLandingSurface()',context);
+  assert.equal(samples,1,'low approach');
+  state.altitude=100+GROUND_CLEARANCE;
+  vm.runInContext('checkLandingSurface()',context);
+  assert.equal(samples,6,'touchdown');
+  assert.equal(vm.runInContext('surfaceFlat',context),true);
+  state.onGround=true;
+  vm.runInContext('checkLandingSurface()',context);
+  assert.equal(samples,7,'taxi');
+});
+
 test('touchdown refreshes a stale surface decision even before the sampling interval expires',()=>{
   const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
   let refreshed=0,landings=0,crashes=0;const events=[];
   const noop=()=>{};
-  const context=vm.createContext({stepFlight:noop,input:()=>({}),resolveGroundContact,landingFailureReason,runwayTransition,runwayEvent:kind=>events.push(kind),
+  const context=vm.createContext({GROUND_CLEARANCE,stepFlight:state=>{if(!state.onGround)state.altitude-=.1;},input:()=>({}),resolveGroundContact,landingFailureReason,runwayTransition,runwayEvent:kind=>events.push(kind),
     landed:()=>landings++,crash:()=>crashes++,checkLandingSurface:()=>{refreshed++;vm.runInContext('surfaceFlat=true',context);},
     updateRace:noop,updateFlightFeedback:noop,updateCamera:noop,updateHUD:noop,requestAnimationFrame:noop,geographyGuide:null,weatherEffects:{},
     document:{body:{classList:{contains:()=>true}}}
   });
   vm.runInContext(`let running=true,paused=false,busy=false,crashed=false,lastFrame=1000,lastSurface=1000,lastHud=1016,lastTrail=0,noticeLock=Infinity,surfaceHeight=100,surfaceFlat=false,mode='demo';
-    const state={model:'lowWing',altitude:103,speed:45,verticalSpeed:-2,pitch:0,roll:0,elapsed:0};`+
+    const state={model:'lowWing',altitude:103.05,speed:45,verticalSpeed:-2,pitch:0,roll:0,elapsed:0};`+
     app.slice(app.indexOf('function tick(now){'),app.indexOf('function openDialog(')),context);
   vm.runInContext('tick(1016)',context);
   assert.equal(refreshed,1);

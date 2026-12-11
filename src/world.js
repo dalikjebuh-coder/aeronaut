@@ -1,6 +1,6 @@
 import {RAD,EARTH,offsetMeters,clamp} from './flight.js';
 import {aircraftEffectLevels,createAircraftEffects} from './aircraft-effects.js?v=horizon-cockpit-20261209';
-import {createAircraftShadow} from './aircraft-shadow.js';
+import {createAircraftShadow} from './aircraft-shadow.js?v=flight-performance';
 import {createPilotCockpit} from './pilot-cockpit.js?v=hornet-cockpit-20261209';
 const C=window.Cesium;
 export const DEMO_ORIGIN={lat:50.0755,lon:14.4378};
@@ -64,7 +64,7 @@ export function createDemo(viewer){
   const boundary=entities.add({position:localPosition(0,0,20),ellipse:{semiMajorAxis:5000,semiMinorAxis:5000,fill:false,outline:true,outlineColor:C.Color.fromCssColorString('#dcf4a3').withAlpha(.45),height:20}});
   return {source,terrain,boundary,surface(lat,lon){const{x,y}=offsetMeters(lat,lon,DEMO_ORIGIN);let h=demoHeight(lat,lon);for(const b of footprints)if(Math.abs(x-b.x)<b.width/2+5&&Math.abs(y-b.y)<b.depth/2+5)h=Math.max(h,b.top);return h;}};
 }
-export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurface){
+export function createAircraft(viewer,getState,getSurfaceHeight=()=>0){
   const source=new C.CustomDataSource('Aircraft');viewer.dataSources.add(source);
   function basis(){
     const s=getState(),h=s.heading,p=s.pitch,r=s.roll;
@@ -84,7 +84,7 @@ export function createAircraft(viewer,getState,getSurfaceHeight=()=>0,sampleSurf
     const global=C.Matrix4.getMatrix3(enu,new C.Matrix3());C.Matrix3.multiply(global,matrix,matrix);return C.Quaternion.fromRotationMatrix(matrix);
   },false);
   let modelOffset=-3;
-  const shadow=createAircraftShadow(viewer,source,getState,getSurfaceHeight,sampleSurface);
+  const shadow=createAircraftShadow(viewer,source,getState,getSurfaceHeight);
   const modelEntity=source.entities.add({position:position(()=>[0,0,modelOffset]),orientation,model:{uri:'/models/high-wing-single.glb?v=horizon-cockpit-20261209',scale:1,minimumPixelSize:72,maximumScale:2,runAnimations:false,shadows:C.ShadowMode.ENABLED}});
   const models={
     highWing:{uri:'/models/high-wing-single.glb?v=horizon-cockpit-20261209',offset:-3,chase:48,roof:{forward:.65,height:2.8}},

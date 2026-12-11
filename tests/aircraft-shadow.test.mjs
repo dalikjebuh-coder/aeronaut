@@ -36,38 +36,50 @@ test('low light and steep banks remain finite',()=>{
   }
 });
 
-test('Cesium shadow updates with solar light, tolerates missing surface tiles, and cleans up',async()=>{
+test('Cesium shadow reuses one non-pickable mesh, follows the measured ground, and cleans up',async()=>{
   const {createRequire}=await import('node:module');
   const C=createRequire(import.meta.url)('../node_modules/cesium/Build/CesiumUnminified/index.cjs');
   const {createAircraftShadow}=await import('../src/aircraft-shadow.js');
   const previousWindow=globalThis.window,previousDocument=globalThis.document;
+  const browserTypes=['HTMLCanvasElement','HTMLImageElement','ImageBitmap','OffscreenCanvas'];
+  const previousTypes=browserTypes.map(name=>globalThis[name]);
+  for(const name of browserTypes)globalThis[name]??=class {};
   // Keep the real Cesium geometry; the unloaded ICRF table uses the same
   // TEME fallback as a newly opened browser, without fetching astronomy data.
   globalThis.window={Cesium:{...C,Transforms:{...C.Transforms,computeIcrfToFixedMatrix:()=>undefined}}};
   globalThis.document={createElement:()=>({getContext:()=>({translate(){},scale(){},beginPath(){},lineTo(){},moveTo(){},closePath(){},fill(){}})})};
   try{
     const source=new C.CustomDataSource();
-    const viewer={clock:{currentTime:C.JulianDate.fromIso8601('2026-09-22T10:00:00Z')},scene:{light:new C.SunLight({intensity:2}),preUpdate:new C.Event()}};
+    const viewer={clock:{currentTime:C.JulianDate.fromIso8601('2026-09-22T10:00:00Z')},scene:{light:new C.SunLight({intensity:2}),preUpdate:new C.Event(),primitives:new C.PrimitiveCollection()}};
     const state={...level,lon:14.4378,lat:50.0755,altitude:13};
-    let samples=0;
-    const shadow=createAircraftShadow(viewer,source,()=>state,()=>10,()=>{samples++;return undefined;});
+    let ground=10;
+    const shadow=createAircraftShadow(viewer,source,()=>state,()=>ground);
     source.show=true;viewer.scene.preUpdate.raiseEvent();
-    const entity=source.entities.values[0],time=viewer.clock.currentTime;
-    assert.equal(entity.show.getValue(time),true);
-    assert.equal(samples,4);
-    const points=entity.polygon.hierarchy.getValue(time).positions;
-    assert.equal(points.length,4);
-    for(const point of points)assert(Math.abs(C.Cartographic.fromCartesian(point).height-10.18)<.01);
-    assert(entity.polygon.material.getValue(time).color.alpha>0);
+    const primitive=viewer.scene.primitives.get(0);
+    const center=()=>C.Matrix4.getTranslation(primitive.modelMatrix,new C.Cartesian3());
+    assert.equal(primitive.show,true);
+    assert.equal(primitive.allowPicking,false);
+    assert(Math.abs(C.Cartographic.fromCartesian(center()).height-10.18)<.01);
+    assert(primitive.appearance.material.uniforms.color.alpha>0);
     shadow.setModel('airliner',5);viewer.scene.preUpdate.raiseEvent();
-    const wide=entity.polygon.hierarchy.getValue(time).positions;
-    assert(C.Cartesian3.distance(wide[0],wide[1])>100);
+    const scale=C.Matrix4.getScale(primitive.modelMatrix,new C.Cartesian3());
+    assert(scale.x>100);
+    ground=11;viewer.scene.preUpdate.raiseEvent();
+    assert.equal(viewer.scene.primitives.length,1);
+    assert(Math.abs(C.Cartographic.fromCartesian(center()).height-11.18)<.01);
+    ground=undefined;viewer.scene.preUpdate.raiseEvent();
+    assert.equal(primitive.show,false);
+    ground=11;
     state.altitude=1200;viewer.scene.preUpdate.raiseEvent();
-    assert.equal(entity.show.getValue(time),false);
+    assert.equal(primitive.show,false);
     shadow.destroy();shadow.destroy();
-    assert.equal(source.entities.values.length,0);
+    assert.equal(viewer.scene.primitives.length,0);
     assert.equal(viewer.scene.preUpdate.numberOfListeners,0);
   }finally{
     globalThis.window=previousWindow;globalThis.document=previousDocument;
+    browserTypes.forEach((name,index)=>{
+      if(previousTypes[index]===undefined)delete globalThis[name];
+      else globalThis[name]=previousTypes[index];
+    });
   }
 });

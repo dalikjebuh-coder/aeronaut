@@ -54,11 +54,12 @@ test('career menu presents five chapters and one sequential next flight',()=>{
   const rows=DISPLAY_MISSIONS.map(mission=>{const button=element(),article={hidden:false,dataset:{}};button.dataset.mission=mission.id;button.closest=()=>article;return button;});
   const row=id=>rows.find(button=>button.dataset.mission===id);
   const medals=['bronze','silver','gold'].map(medal=>({dataset:{medal}}));
+  const aircraftCards=['highWing','lowWing','airliner','fighter'].map(choice=>Object.assign(element(),{dataset:{select:'aircraftModel',choice}}));
   elements.get('aircraftModel').value='highWing';elements.get('gameMode').value='missions';elements.get('timeOfDay').value='day';elements.get('weather').value='clear';
   const saved=new Map(),storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),key:index=>[...saved.keys()][index]??null,get length(){return saved.size;}};
   const previousDocument=globalThis.document,previousStorage=globalThis.localStorage;
   globalThis.document={getElementById:id=>elements.get(id),createElement:element,createTextNode:text=>({text}),
-    querySelectorAll:selector=>selector==='[data-mission]'?rows:selector==='.mission-medal'?medals:[],querySelector:()=>({style:{}})};
+    querySelectorAll:selector=>selector==='[data-mission]'?rows:selector==='.mission-medal'?medals:selector==='[data-select]'?aircraftCards:[],querySelector:()=>({style:{}})};
   globalThis.localStorage=storage;
   try{
     initGameMenu(()=>{},()=>{},()=>{});
@@ -72,6 +73,7 @@ test('career menu presents five chapters and one sequential next flight',()=>{
     assert.match(elements.get('missionListGuidance').textContent,/První vzlet/);
     assert.equal(elements.get('careerStageTitle').textContent,'První vzlet');
     assert.equal(elements.get('careerHeroTitle').textContent,'První křídla');
+    assert.deepEqual(aircraftCards.map(card=>card.disabled),[false,true,true,true]);
     recordMissionCompletion('first-takeoff',storage);
     syncGameMenu({mission:getMission('brno-landing'),step:3,place:getMission('brno-landing').location});
     assert.equal(row('brno-landing').closest().dataset.state,'unlocked');
@@ -82,5 +84,6 @@ test('career menu presents five chapters and one sequential next flight',()=>{
     elements.get('gameMode').value='free';syncGameMenu({mission:getMission('brno-landing')});
     assert.equal(elements.get('sidebar').dataset.gameMode,'free');
     assert.equal(elements.get('missionBrowser').hidden,true);
+    assert.ok(aircraftCards.every(card=>card.disabled===false&&card.dataset.unlock===''));
   }finally{globalThis.document=previousDocument;globalThis.localStorage=previousStorage;}
 });

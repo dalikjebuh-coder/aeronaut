@@ -1,4 +1,4 @@
-import {clamp,EARTH,RAD} from './flight.js';
+import {clamp} from './flight.js';
 
 // Right-hand half of each planform, in metres: right, forward.
 const PLANFORMS={
@@ -34,49 +34,63 @@ function silhouetteTexture(kind,blur){
   return canvas;
 }
 
-export function createAircraftShadow(viewer,source,getState,getSurfaceHeight,sampleSurface){
+export function createAircraftShadow(viewer,source,getState,getSurfaceHeight){
   const C=window.Cesium,textures=new Map();
-  let kind='highWing',offset=-3,frame=null,lastSurfaceTime=-Infinity,ground=0,cornerHeights=[],destroyed=false;
+  let kind='highWing',offset=-3,destroyed=false;
   const texture=(blur)=>{
     const step=Math.round(blur),key=`${kind}:${step}`;
     if(!textures.has(key))textures.set(key,silhouetteTexture(kind,Math.max(.45,step)));
     return textures.get(key);
   };
-  const hierarchy=new C.CallbackProperty(()=>frame?.hierarchy,false);
-  const material=new C.ImageMaterialProperty({image:new C.CallbackProperty(()=>frame?.texture,false),transparent:true,color:new C.CallbackProperty(()=>C.Color.WHITE.withAlpha(frame?.alpha||0),false)});
-  const entity=source.entities.add({show:new C.CallbackProperty(()=>Boolean(frame&&frame.alpha>.003),false),polygon:{hierarchy,textureCoordinates:new C.PolygonHierarchy([new C.Cartesian2(0,0),new C.Cartesian2(1,0),new C.Cartesian2(1,1),new C.Cartesian2(0,1)]),perPositionHeight:true,material,outline:false,shadows:C.ShadowMode.DISABLED}});
+  const material=C.Material.fromType(C.Material.ImageType,{color:new C.Color()});
+  const appearance=new C.MaterialAppearance({material,flat:true,materialSupport:C.MaterialAppearance.MaterialSupport.TEXTURED});
+  const primitive=viewer.scene.primitives.add(new C.Primitive({
+    geometryInstances:new C.GeometryInstance({geometry:new C.PlaneGeometry({vertexFormat:appearance.vertexFormat})}),
+    appearance,asynchronous:false,allowPicking:false,show:false
+  }));
+  const origin=new C.Cartesian3(),direction=new C.Cartesian3(),localSun=new C.Cartesian3();
+  const enu=new C.Matrix4(),inverse=new C.Matrix4(),localTransform=new C.Matrix4();
+  const sunPosition=new C.Cartesian3(),earthRotation=new C.Matrix3();
   const removeUpdate=viewer.scene.preUpdate.addEventListener(()=>{
-    if(destroyed||!source.show)return;
+    const ground=getSurfaceHeight();
+    if(!source.show||!Number.isFinite(ground)){primitive.show=false;return;}
     const state=getState(),shape=PLANFORMS[kind];
-    const sampled=getSurfaceHeight();if(Number.isFinite(sampled))ground=sampled;
-    const origin=C.Cartesian3.fromDegrees(state.lon,state.lat),enu=C.Transforms.eastNorthUpToFixedFrame(origin);
-    const inverse=C.Matrix4.inverseTransformation(enu,new C.Matrix4());
-    let direction=viewer.scene.light?.direction;
-    if(direction)direction=C.Cartesian3.negate(direction,new C.Cartesian3());
+    const shadow=shadowAppearance(state.altitude-ground,shape.radius);
+    if(shadow.alpha<.003){primitive.show=false;return;}
+    const light=viewer.scene.light;
+    C.Cartesian3.fromDegrees(state.lon,state.lat,0,undefined,origin);
+    C.Transforms.eastNorthUpToFixedFrame(origin,undefined,enu);
+    C.Matrix4.inverseTransformation(enu,inverse);
+    if(light?.direction)C.Cartesian3.negate(light.direction,direction);
     else{
-      const sun=C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(viewer.clock.currentTime);
-      const rotation=C.Transforms.computeIcrfToFixedMatrix(viewer.clock.currentTime)||C.Transforms.computeTemeToPseudoFixedMatrix(viewer.clock.currentTime);
-      direction=C.Matrix3.multiplyByVector(rotation,sun,new C.Cartesian3());
+      const time=viewer.clock.currentTime;
+      C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(time,sunPosition);
+      const rotation=C.Transforms.computeIcrfToFixedMatrix(time,earthRotation)||C.Transforms.computeTemeToPseudoFixedMatrix(time,earthRotation);
+      C.Matrix3.multiplyByVector(rotation,sunPosition,direction);
     }
-    const localSun=C.Cartesian3.normalize(C.Matrix4.multiplyByPointAsVector(inverse,direction,new C.Cartesian3()),new C.Cartesian3());
-    const daylight=clamp((localSun.z-.025)/.18,0,1),intensity=clamp((viewer.scene.light?.intensity??1)/2,0,1);
-    const appearance=shadowAppearance(state.altitude-ground,shape.radius,daylight*intensity);
-    if(appearance.alpha<.003){frame=null;return;}
+    C.Matrix4.multiplyByPointAsVector(inverse,direction,localSun);
+    C.Cartesian3.normalize(localSun,localSun);
+    const daylight=clamp((localSun.z-.025)/.18,0,1),intensity=clamp((light?.intensity??1)/2,0,1);
+    shadow.alpha*=daylight*intensity;
+    if(shadow.alpha<.003){primitive.show=false;return;}
     const extent=shape.radius*1.5,height=Math.max(0,state.altitude+offset-ground);
-    const corners=[[-extent,-extent],[extent,-extent],[extent,extent],[-extent,extent]].map(point=>projectShadowPoint(point,state,localSun,height));
-    const now=performance.now();
-    if(now-lastSurfaceTime>120||!frame){
-      // Sample at the displaced footprint too, so slopes and roofs do not use
-      // the elevation directly beneath the aircraft. Ignore unavailable tiles.
-      cornerHeights=corners.map(([east,north])=>{
-        const lat=state.lat+north/EARTH/RAD,lon=state.lon+east/EARTH/Math.cos(state.lat*RAD)/RAD;
-        const value=sampleSurface?.(lat,lon);return Number.isFinite(value)?value:ground;
-      });lastSurfaceTime=now;
-    }
-    frame={alpha:appearance.alpha,texture:texture(appearance.blur),hierarchy:new C.PolygonHierarchy(corners.map(([east,north],index)=>C.Matrix4.multiplyByPoint(enu,new C.Cartesian3(east,north,cornerHeights[index]+.18),new C.Cartesian3())))};
+    const [east,north]=projectShadowPoint([0,0],state,localSun,height);
+    const [rightEast,rightNorth]=projectShadowPoint([extent,0],state,localSun,height);
+    const [forwardEast,forwardNorth]=projectShadowPoint([0,extent],state,localSun,height);
+    const rx=2*(rightEast-east),ry=2*(rightNorth-north),fx=2*(forwardEast-east),fy=2*(forwardNorth-north);
+    if(Math.abs(rx*fy-ry*fx)<.01){primitive.show=false;return;}
+    // Move one mesh over the surface the flight loop already measured.
+    // A shadow does not need its own synchronous terrain picks or geometry rebuilds.
+    C.Matrix4.fromColumnMajorArray([
+      rx,ry,0,0, fx,fy,0,0, 0,0,1,0, east,north,ground+.18,1
+    ],localTransform);
+    C.Matrix4.multiplyTransformation(enu,localTransform,primitive.modelMatrix);
+    material.uniforms.image=texture(shadow.blur);
+    material.uniforms.color.alpha=shadow.alpha;
+    primitive.show=true;
   });
   return {
-    setModel(value,modelOffset){kind=Object.hasOwn(PLANFORMS,value)?value:'highWing';offset=modelOffset;frame=null;lastSurfaceTime=-Infinity;},
-    destroy(){if(destroyed)return;destroyed=true;removeUpdate();source.entities.remove(entity);textures.clear();}
+    setModel(value,modelOffset){kind=Object.hasOwn(PLANFORMS,value)?value:'highWing';offset=modelOffset;primitive.show=false;},
+    destroy(){if(destroyed)return;destroyed=true;removeUpdate();viewer.scene.primitives.remove(primitive);material.destroy();textures.clear();}
   };
 }

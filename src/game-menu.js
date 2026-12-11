@@ -27,9 +27,9 @@ const AIRCRAFT={
   fighter:{name:'Super Hornet',category:'F/A-18E/F / STÍHACÍ LETOUN',handling:'Velmi obratná',advice:'Pro zkušenější piloty. Rychlé reakce a výrazné zrychlení.'}
 };
 export function syncGameMenu({running=false,busy=false,mode='google',hasToken=false,step=1,place=LOCATIONS[0],mission=getMission(),draft=null}={}){
-  const progress=missionProgress();
+  const progress=missionProgress(),race=$('gameMode').value==='missions';
   for(const button of document.querySelectorAll('[data-select]')){
-    const select=$(button.dataset.select),aircraft=button.dataset.select==='aircraftModel',required=AIRCRAFT_LEVELS[button.dataset.choice],locked=aircraft&&progress.level<required;
+    const select=$(button.dataset.select),aircraft=button.dataset.select==='aircraftModel',required=AIRCRAFT_LEVELS[button.dataset.choice],locked=race&&aircraft&&progress.level<required;
     const selected=select.value===button.dataset.choice;
     button.setAttribute('aria-pressed',String(selected));button.disabled=select.disabled||locked;
     if(aircraft){button.dataset.unlock=locked?`Úroveň ${required}`:'';button.setAttribute('aria-label',locked?`${AIRCRAFT[button.dataset.choice].name}. Odemkne se na úrovni ${required}.`:AIRCRAFT[button.dataset.choice].name);}
@@ -40,7 +40,6 @@ export function syncGameMenu({running=false,busy=false,mode='google',hasToken=fa
   hangarShowcase?.select(model,info.name);
   $('hangarSpeed').replaceChildren(document.createTextNode(`${Math.round(aircraftProfile(model).maxSpeed*3.6)} `),Object.assign(document.createElement('small'),{textContent:'km/h'}));
   $('hangarHandling').textContent=info.handling;$('hangarAdvice').textContent=info.advice;
-  const race=$('gameMode').value==='missions';
   $('pilotProgress').textContent=`${progress.rank} · ${progress.careerCount} / ${progress.total} letů · ${progress.stars} ★`;
   $('missionPilotProgress').textContent=`${progress.careerCount} / ${progress.total} bezpečně dokončeno`;
   $('missionCareerNext').textContent=progress.nextRank?`Další hodnost: ${progress.nextRank}`:'Kariéra dokončena';

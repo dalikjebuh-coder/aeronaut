@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/flight-menu.css?v=anchored-pause-20261211">
   <script src="/config.js"></script>
   <script>window.CESIUM_BASE_URL='/vendor/';</script>
-  <script src="/vendor/Cesium.js" defer></script><script src="/app.js?v=anchored-pause-20261211" type="module"></script>
+  <script src="/vendor/Cesium.js" defer></script><script src="/app.js?v=free-flight-performance-20261211" type="module"></script>
 </head>
 <body class="horizon-ui">
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -58,7 +58,7 @@
             <section class="menu-panel"><div class="panel-heading"><span>02</span><h2>Vyber svůj let</h2><small>HERNÍ REŽIM</small></div>
               <select id="gameMode" hidden aria-hidden="true"><option value="free">Volný let</option><option value="missions">Mise</option></select>
               <div class="mode-cards" role="group" aria-label="Herní režim">
-                <button class="mode-card" data-select="gameMode" data-choice="free" aria-pressed="true"><img class="mode-photo" src="/images/free-flight-citation-v1.jpg" alt="" width="1983" height="793" decoding="async"><svg><use href="#free-flight"/></svg><div><span class="card-kicker">BEZ LIMITŮ</span><strong>Volný let</strong><p>Objevuj svět vlastním tempem.</p></div><span class="selection-dot" aria-hidden="true"></span></button>
+                <button class="mode-card" data-select="gameMode" data-choice="free" aria-pressed="true"><img class="mode-photo" src="/images/free-flight-citation-v1.jpg" alt="" width="1983" height="793" decoding="async"><svg><use href="#free-flight"/></svg><div><span class="card-kicker">BEZ LIMITŮ</span><strong>Volný let</strong><p>Objevuj svět s libovolným letadlem.</p></div><span class="selection-dot" aria-hidden="true"></span></button>
                 <button class="mode-card" data-select="gameMode" data-choice="missions" aria-pressed="false"><img class="mode-photo" src="/images/crosswind-mission-v1.jpg" alt="" width="1983" height="793" decoding="async"><svg><use href="#timer"/></svg><div><span class="card-kicker"><span id="missionModeCount">Mise · 0 / 28</span></span><strong>Mise</strong><p>Prožij pilotní kariéru v pěti kapitolách.</p></div><span class="selection-dot" aria-hidden="true"></span></button>
               </div>
             </section>

@@ -1,5 +1,6 @@
 export const RAD = Math.PI / 180;
 export const EARTH = 6378137;
+export const GROUND_CLEARANCE = 3;
 export const MAX_SPEED_KMH = 900;
 export const MAX_SPEED = MAX_SPEED_KMH / 3.6;
 export const clamp = (value,min,max) => Math.min(max,Math.max(min,value));
@@ -110,11 +111,11 @@ export function landingFailureReason(s,flat){
 }
 export function resolveGroundContact(s,ground,flat){
   if(!Number.isFinite(ground))return 'unknown';
-  if(s.onGround){s.altitude=ground+3;return 'ground';}
-  if(s.altitude>ground+3)return 'air';
+  if(s.onGround){s.altitude=ground+GROUND_CLEARANCE;return 'ground';}
+  if(s.altitude>ground+GROUND_CLEARANCE)return 'air';
   if(flat===undefined||flat===null)return 'unknown';
   if(!landingFailureReason(s,flat)){
-    s.onGround=true;s.altitude=ground+3;s.verticalSpeed=0;s.pitch=0;s.pitchVelocity=0;s.roll=0;s.rollVelocity=0;return 'landed';
+    s.onGround=true;s.altitude=ground+GROUND_CLEARANCE;s.verticalSpeed=0;s.pitch=0;s.pitchVelocity=0;s.roll=0;s.rollVelocity=0;return 'landed';
   }
   return 'crash';
 }

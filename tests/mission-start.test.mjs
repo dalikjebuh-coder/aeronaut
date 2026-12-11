@@ -7,15 +7,15 @@ import {getMission,missionStart} from '../src/missions.js';
 import {missionBrief,objectiveType} from '../src/task-missions.js';
 import {BrnoRace} from '../src/brno-race.js';
 import {routeSurfacePoints,resolveRouteSurface} from '../src/mission-difficulty.js';
-import {initialFlight} from '../src/flight.js';
+import {AIRCRAFT_PROFILES,initialFlight} from '../src/flight.js';
 const C=createRequire(import.meta.url)('cesium');
 const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const startCode=app.slice(app.indexOf('async function startFlight(){'),app.indexOf('function updatePauseLocation(){'));
-function setup(id,{missing=false,level='easy',unlocked=true,aircraftUnlocked=true,missingCatalog=false,model='highWing',mode='google'}={}){
+function setup(id,{missing=false,level='easy',unlocked=true,aircraftUnlocked=true,missingCatalog=false,model='highWing',mode='google',missionFlight=mode==='google'}={}){
   const mission=getMission(id,level,model),calls=[],errors=[],stages=[],radio=[],controls=new Map(),noop=()=>{};
   const $=id=>{if(!controls.has(id))controls.set(id,{value:model,classList:{remove:noop},blur:noop});return controls.get(id);};
   const viewer={scene:{screenSpaceCameraController:{},sampleHeightMostDetailed:async points=>{calls.push(points.length);return points.map((point,index)=>({...point,height:points.length===1?6700:missing?undefined:7000+index*20}));}},camera:{lookAtTransform:noop}};
-  const context=vm.createContext({C,$,missionBrief,objectiveType,geographyGuide:{ready:Promise.resolve(!missingCatalog),setMissionPlaces:()=>{}},viewer,demo:{surface:()=>100},initialFlight,BrnoRace,routeSurfacePoints,resolveRouteSurface,missionStart,currentMission:()=>mission,isRace:()=>mode==='google',isMissionUnlocked:()=>unlocked,isAircraftUnlocked:()=>aircraftUnlocked,selection:()=>missionStart(mission),prepareGoogle:async()=>true,surfaceExclusions:()=>[],exitPhotoMode:noop,setFlightMenuVisible:noop,engineAudio:{unlock:noop,setThrottle:noop,play:noop},missionRadio:{play:()=>radio.push('play')},aircraft:{resetEffects:noop},raceView:{setRoute:noop},syncControls:noop,loading:value=>stages.push(value),showError:value=>errors.push(value),applyTimeOfDay:noop,resetRace:noop,updateCamera:noop,updateHUD:noop,notice:noop,mobileControls:{reset:noop},document:{body:{classList:{add:noop,remove:noop}}},setTimeout:()=>0,mission});
+  const context=vm.createContext({C,$,missionBrief,objectiveType,geographyGuide:{ready:Promise.resolve(!missingCatalog),setMissionPlaces:()=>{}},viewer,demo:{surface:()=>100},AIRCRAFT_PROFILES,initialFlight,BrnoRace,routeSurfacePoints,resolveRouteSurface,missionStart,currentMission:()=>mission,isRace:()=>missionFlight,isMissionUnlocked:()=>unlocked,isAircraftUnlocked:()=>aircraftUnlocked,selection:()=>missionStart(mission),prepareGoogle:async()=>true,surfaceExclusions:()=>[],exitPhotoMode:noop,setFlightMenuVisible:noop,engineAudio:{unlock:noop,setThrottle:noop,play:noop},missionRadio:{play:()=>radio.push('play')},aircraft:{resetEffects:noop},raceView:{setRoute:noop},syncControls:noop,loading:value=>stages.push(value),showError:value=>errors.push(value),applyTimeOfDay:noop,resetRace:noop,updateCamera:noop,updateHUD:noop,notice:noop,mobileControls:{reset:noop},document:{body:{classList:{add:noop,remove:noop}}},setTimeout:()=>0,mission});
   vm.runInContext(`let running=false,busy=false,mode='${mode}',missionId='${id}',missionLevel='${level}',epoch=0,paused=false,crashed=false;let origin,startup,state,surfaceHeight,surfaceFlat,trail,lastTrail,lastSurface;const keys=new Set(),race=new BrnoRace(mission.route);`+startCode,context);
   return{context,calls,errors,stages,radio,start:()=>vm.runInContext('startFlight()',context)};
 }
@@ -26,11 +26,21 @@ test('a locked mission cannot start even if selected outside the menu',async()=>
   assert.match(run.errors[0],/zamčená/);
   assert.equal(run.radio.length,0);
 });
-test('an aircraft above the pilot level cannot start a flight',async()=>{
+test('an aircraft above the pilot level cannot start a mission',async()=>{
   const run=setup('brno-landing',{aircraftUnlocked:false});await run.start();
   assert.equal(vm.runInContext('running',run.context),false);
   assert.equal(run.calls.length,0);
   assert.match(run.errors[0],/odemkne/);
+});
+test('free flight starts with any selected aircraft without career progress',async()=>{
+  for(const mode of ['google','demo'])for(const model of Object.keys(AIRCRAFT_PROFILES)){
+    const run=setup('brno-landing',{mode,model,missionFlight:false,aircraftUnlocked:false,unlocked:false});
+    await run.start();
+    assert.deepEqual(run.errors,[]);
+    assert.equal(vm.runInContext('running',run.context),true);
+    assert.equal(vm.runInContext('state.model',run.context),model);
+    assert.deepEqual(run.calls,mode==='google'?[1]:[]);
+  }
 });
 test('discovery does not start when its collection catalogue cannot be loaded',async()=>{
   const run=setup('brno-discovery',{missingCatalog:true});await run.start();

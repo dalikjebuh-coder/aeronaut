@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createRunwayFeedback,runwayTransition} from '../src/runway-feedback.js';
-import {initialFlight,stepFlight,resolveGroundContact,aircraftProfile} from '../src/flight.js';
+import {GROUND_CLEARANCE,initialFlight,stepFlight,resolveGroundContact,aircraftProfile} from '../src/flight.js';
 
 test('wheel transitions fire once for touchdown and liftoff, never for taxi, airborne spawn or crash',()=>{
   for(const model of ['highWing','lowWing','airliner','fighter']){
@@ -39,7 +39,7 @@ test('game loop announces liftoff just once and does not repeat it during the cl
   const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8'),events=[],noop=()=>{};
   const state=initialFlight({lat:49,lon:16,altitude:103,onGround:true,model:'highWing'});
   state.speed=40;state.throttle=state.enginePower=1;
-  const context=vm.createContext({state,stepFlight,resolveGroundContact,runwayTransition,input:()=>({pitch:1}),
+  const context=vm.createContext({state,GROUND_CLEARANCE,stepFlight,resolveGroundContact,runwayTransition,input:()=>({pitch:1}),
     runwayEvent:kind=>events.push(kind),landed:noop,crash:()=>assert.fail('unexpected crash'),checkLandingSurface:noop,
     updateRace:noop,updateFlightFeedback:noop,updateCamera:noop,updateHUD:noop,requestAnimationFrame:noop,geographyGuide:null,weatherEffects:{}});
   vm.runInContext(`let running=true,paused=false,busy=false,lastFrame=1000,lastSurface=1000,lastHud=2000,lastTrail=0,noticeLock=Infinity,surfaceHeight=100,surfaceFlat=true,mode='demo';`+
