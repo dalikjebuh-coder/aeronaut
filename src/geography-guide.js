@@ -20,7 +20,7 @@ export function createGeographyGuide(viewer,{document,storage,fetcher=globalThis
   function syncButtons(){
     const stats=progress(),count=stats.total?`${stats.collected}/${stats.total}`:'…';
     $('guideButton').setAttribute('aria-pressed',String(explorer.enabled));$('guideButton').setAttribute('aria-label',explorer.enabled?'Vypnout průvodce místy':'Zapnout průvodce místy');
-    $('guideJournalButton').textContent=`Sbírka · ${count}`;$('menuAtlasButton').textContent=`Sbírka · ${count}`;
+    $('pauseCollectionCount').textContent=count;$('menuAtlasButton').textContent=`Sbírka · ${count}`;
   }
   function renderMarkers(){
     const displayed=[];

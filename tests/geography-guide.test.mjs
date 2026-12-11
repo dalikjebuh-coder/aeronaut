@@ -23,9 +23,9 @@ test('mission flyovers save a landmark and update the collection even with the g
   try{
     await run.guide.ready;run.guide.toggle();
     assert.equal(run.guide.collectPlace('cs:81686').isNew,true);
-    assert.equal(run.$('guideJournalButton').textContent,'Sbírka · 1/29');
+    assert.equal(run.$('pauseCollectionCount').textContent,'1/29');
     assert.equal(run.guide.collectPlace('cs:81686').isNew,false);
-    assert.equal(run.$('guideJournalButton').textContent,'Sbírka · 1/29');
+    assert.equal(run.$('pauseCollectionCount').textContent,'1/29');
     assert.equal(run.guide.collectPlace('missing'),null);
   }finally{run.restore();}
 });

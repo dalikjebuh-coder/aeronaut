@@ -21,7 +21,7 @@ import {FLIGHT_CAMERA_MODES,flightCameraPose,crashCameraPose} from './flight-cam
 import {hasPilotCockpit,pilotCameraFov} from './pilot-cockpit.js?v=hornet-cockpit-20261209';
 import {landingSurfaceFlat} from './landing-surface.js';
 import {createCrashEffect} from './crash-effect.js';
-import {createGeographyGuide} from './geography-guide.js';
+import {createGeographyGuide} from './geography-guide.js?v=anchored-pause-20261211';
 import {achievementCollection,createAchievementGallery,recordCloudTurbulence,recordEngineOutCompletion} from './achievements.js';
 import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js?v=horizon-cockpit-20261209';
 import {installFlightUiLayout} from './flight-ui-layout.js';
@@ -222,7 +222,7 @@ function showMissionResult({reward,keepRadio=false,newAchievements=[]}){
   $(nextReady?'resultNext':'resultMenu').focus({preventScroll:true});
 }
 function syncControls({keepGlobeView=false}={}){
-  syncFlightCameraButtons();
+  syncFlightCameraSelect();
   const freeGlobe=menuStep===3&&!running&&!isRace()&&mode==='google';
   if(!freeGlobe)mapDraft=null;
   for(const id of ['connectionButton','demoMode','googleMode'])$(id).disabled=busy;
@@ -406,18 +406,44 @@ function updatePauseLocation(){
   $('pauseMapsLink').href='https://www.google.com/maps/search/?'+new URLSearchParams({api:'1',query:`${lat.toFixed(5)},${lon.toFixed(5)}`});
   $('pauseDemoNote').hidden=mode!=='demo';
 }
+function positionFlightMenu(){
+  const overlay=$('pauseOverlay');
+  if(overlay.hidden||crashed||photo.active)return;
+  const bounds=overlay.getBoundingClientRect();
+  const trigger=$('panelButton').getBoundingClientRect();
+  overlay.style.setProperty('--pause-anchor-top',`${trigger.bottom-bounds.top+8}px`);
+  overlay.style.setProperty('--pause-anchor-right',`${bounds.right-trigger.right}px`);
+}
+function showFlightMenuPage(page,focusId){
+  for(const id of ['pauseHome','pauseExplore','pauseSettings'])$(id).hidden=id!==page;
+  $('flightMenu').setAttribute('aria-labelledby',`${page}Title`);
+  positionFlightMenu();
+  $(focusId).focus({preventScroll:true});
+}
+function backToFlightMenu(){
+  const opener=$('pauseExplore').hidden?'pauseSettingsButton':'pauseExploreButton';
+  showFlightMenuPage('pauseHome',opener);
+}
 function setFlightMenuVisible(visible){
-  $('pauseOverlay').hidden=!visible;
+  const overlay=$('pauseOverlay');
+  const restoreFocus=!visible&&!overlay.hidden&&running&&overlay.contains(document.activeElement);
+  overlay.hidden=!visible;
   $('panelButton').setAttribute('aria-expanded',String(visible));
   $('panelButton').setAttribute('aria-label',visible?'Zavřít herní menu':'Otevřít herní menu');
   document.body.classList.toggle('flight-menu-open',visible);
   $('pauseHint').hidden=true;
+  if(visible)showFlightMenuPage('pauseHome','resumeButton');
+  else if(restoreFocus)$('panelButton').focus({preventScroll:true});
 }
 function toggleFlightMenu(){
   if(!running||photo.active||!$('missionResult').hidden)return;
-  if(!$('pauseOverlay').hidden){if(!crashed)pauseFlight(false);return;}
+  if(!$('pauseOverlay').hidden){
+    if(!$('pauseHome').hidden){if(!crashed)pauseFlight(false);}
+    else backToFlightMenu();
+    return;
+  }
   if(!paused&&!crashed)pauseFlight(true);
-  setFlightMenuVisible(true);$('resumeButton').focus({preventScroll:true});
+  setFlightMenuVisible(true);
 }
 function stopInspectDrag(){
   const drag=photo.drag;photo.drag=null;
@@ -430,7 +456,7 @@ function pauseFlight(value=!paused,keepRadio=false){
   $('flightWarning').hidden=true;
   if(paused){engineAudio.pause();if(!keepRadio)missionRadio.stop();}else engineAudio.play();
   $('pauseOverlay').classList.remove('crashed');
-  $('pauseTitle').textContent='Let pozastaven';$('pauseText').textContent=window.matchMedia?.('(hover:none) and (pointer:coarse) and (max-width:680px), (hover:none) and (pointer:coarse) and (max-width:1100px) and (max-height:600px)').matches?'Klepnutím na tlačítko pokračuj v letu.':'Tažením myši se rozhlédni, kolečkem přibližuj.';$('pauseEyebrow').textContent='HERNÍ MENU';$('resumeButton').innerHTML='Pokračovat v letu <kbd>Esc</kbd>';
+  $('pauseHomeTitle').textContent='Let pozastaven';$('pauseText').hidden=true;$('resumeLabel').textContent='Pokračovat v letu';
   if(paused){updatePauseLocation();inspectHeading=state.heading;inspectElevation=.3;inspectDistance=Math.max(110,(aircraft.chaseDistance||48)*2);aircraft.show=true;}
   else aircraft.show=true;
   updateCamera();
@@ -472,6 +498,11 @@ function exitPhotoMode(){
   $('photoPanel').hidden=true;$('photoRestoreControls').hidden=true;
   viewer.resize();updateCamera();
 }
+function leavePhotoMode(){
+  exitPhotoMode();
+  if($('pauseOverlay').hidden)$('panelButton').focus({preventScroll:true});
+  else showFlightMenuPage('pauseHome','photoButton');
+}
 function resetPhotoCamera(){
   if(!photo.active)return;
   inspectHeading=state.heading;inspectElevation=.3;inspectDistance=Math.max(110,(aircraft.chaseDistance||48)*2);
@@ -497,9 +528,10 @@ function crash(reason){
   if(crashed)return;
   stopInspectDrag();
   if(isRace())race.fail();
-  paused=true;crashed=true;$('pauseHint').hidden=true;engineAudio.pause();missionRadio.stop();keys.clear();mobileControls.reset();setFlightMenuVisible(false);$('pauseOverlay').classList.add('crashed');$('pauseEyebrow').textContent='ZPÁTKY NA ZEMI';$('pauseTitle').textContent='Kontakt s povrchem';$('pauseText').textContent='Další pokus začíná zase bezpečně ve vzduchu.';$('resumeButton').textContent='Zkusit let znovu';
-  $('flightWarning').hidden=true;updatePauseLocation();
-  if(reason)$('pauseText').textContent=reason;
+  paused=true;crashed=true;$('pauseHint').hidden=true;engineAudio.pause();missionRadio.stop();keys.clear();mobileControls.reset();setFlightMenuVisible(false);$('pauseOverlay').classList.add('crashed');
+  $('pauseHomeTitle').textContent='Kontakt s povrchem';$('resumeLabel').textContent='Zkusit let znovu';
+  $('pauseText').textContent=reason||'Další pokus začíná zase bezpečně ve vzduchu.';$('pauseText').hidden=false;
+  $('flightWarning').hidden=true;
   aircraft.show=false;aircraft.resetEffects();
   engineAudio.explosion();
   if(crashEffect)crashEffect.play({lat:state.lat,lon:state.lon,altitude:Number.isFinite(surfaceHeight)?surfaceHeight+1:state.altitude,size:(aircraft.chaseDistance||48)*.16,wind:state.wind,onReady:()=>{if(running&&crashed)setFlightMenuVisible(true);}});
@@ -1000,17 +1032,14 @@ $('demoMode').onclick=()=>{$('connectionDialog').close();setMode('demo');};$('go
 $('startButton').onclick=()=>{if(running)closeGameMenu();else if(menuStep<3)setMenuStep(menuStep+1);else if(isRace()&&!isMissionUnlocked(missionId))chooseMission(missionProgress().nextMissionId||'first-takeoff',{showBriefing:true});else if(mapDraft)confirmStartDraft();else startFlight();};$('resumeButton').onclick=()=>crashed?restart():pauseFlight(false);$('restartButton').onclick=restart;$('endButton').onclick=endFlight;$('soundButton').onclick=toggleSound;
 $('resultContinue').onclick=continueFreeFlight;$('resultRetry').onclick=restart;$('resultMenu').onclick=()=>{endFlight();setMenuStep(3);};
 $('resultNext').onclick=()=>{const next=missionProgress().nextMissionId;if(!next)return;endFlight();setMenuStep(3);chooseMission(next,{showBriefing:true});};
-$('photoButton').onclick=enterPhotoMode;$('photoExit').onclick=exitPhotoMode;
+$('photoButton').onclick=enterPhotoMode;$('photoExit').onclick=leavePhotoMode;
 $('photoReset').onclick=resetPhotoCamera;$('photoCapture').onclick=savePhoto;
 $('photoHideControls').onclick=()=>setPhotoControlsHidden(true);$('photoRestoreControls').onclick=()=>setPhotoControlsHidden(false);
 $('cameraMotion').checked=cameraMotion;
 $('cameraMotion').onchange=()=>{cameraMotion=$('cameraMotion').checked;try{localStorage.setItem('aeronaut.cameraMotion',String(cameraMotion));}catch{}updateCamera();};
-function syncFlightCameraButtons(){
-  document.querySelectorAll('[data-flight-camera]').forEach(button=>{
-    const camera=button.dataset.flightCamera;
-    button.setAttribute('aria-pressed',String(camera===flightCameraMode));
-    if(camera==='roof')button.textContent=roofCameraLabel();
-  });
+function syncFlightCameraSelect(){
+  $('flightCamera').value=flightCameraMode;
+  $('roofCameraOption').textContent=roofCameraLabel();
 }
 function roofCameraLabel(){return hasPilotCockpit($('aircraftModel').value)?'Z kabiny':'Nad kabinou';}
 function setFlightCameraMode(selected){
@@ -1019,15 +1048,15 @@ function setFlightCameraMode(selected){
   flightOrbit=null;
   flightCameraMode=selected;
   try{localStorage.setItem(FLIGHT_CAMERA_STORAGE_KEY,selected);}catch{}
-  syncFlightCameraButtons();
+  syncFlightCameraSelect();
   updateCamera();
 }
 function cycleFlightCamera(){
   setFlightCameraMode(FLIGHT_CAMERA_MODES[(FLIGHT_CAMERA_MODES.indexOf(flightCameraMode)+1)%FLIGHT_CAMERA_MODES.length]);
-  notice('Kamera: '+({chase:'Za letadlem',distant:'Z dálky',overhead:'Shora',front:'Zepředu',cinematic:'Filmová kamera',roof:roofCameraLabel()})[flightCameraMode],1500);
+  notice('Kamera: '+$('flightCamera').selectedOptions[0].textContent,1500);
 }
-syncFlightCameraButtons();
-document.querySelectorAll('[data-flight-camera]').forEach(button=>button.onclick=()=>setFlightCameraMode(button.dataset.flightCamera));
+syncFlightCameraSelect();
+$('flightCamera').onchange=event=>setFlightCameraMode(event.currentTarget.value);
 $('photoDistance').oninput=()=>{if(!photo.active)return;const minimum=Math.max(18,(aircraft.chaseDistance||48)*.4);inspectDistance=minimum*Math.pow(2500/minimum,Number($('photoDistance').value)/100);syncPhotoControls();updateCamera();};
 $('photoFov').oninput=()=>{if(!photo.active)return;viewer.camera.frustum.fov=Number($('photoFov').value)*RAD;syncPhotoControls();updateCamera();};
 $('photoRoll').oninput=()=>{if(!photo.active)return;photo.roll=Number($('photoRoll').value);syncPhotoControls();updateCamera();};
@@ -1119,7 +1148,9 @@ function closeGameMenu(){
 }
 $('menuEnd').onclick=endFlight;
 $('panelButton').onclick=toggleFlightMenu;
-$('flightMenuClose').onclick=()=>{if(crashed)endFlight();else pauseFlight(false);};
+$('pauseExploreButton').onclick=()=>showFlightMenuPage('pauseExplore','pauseExploreBack');
+$('pauseSettingsButton').onclick=()=>showFlightMenuPage('pauseSettings','pauseSettingsBack');
+$('pauseExploreBack').onclick=$('pauseSettingsBack').onclick=backToFlightMenu;
 $('fullscreenButton').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notice('Tento prohlížeč nepovoluje celou obrazovku.');}};
 $('helpButton').onclick=()=>openDialog('helpDialog');$('connectionButton').onclick=()=>openDialog('connectionDialog');
 $('referrerHint').textContent=location.origin;
@@ -1131,7 +1162,7 @@ window.addEventListener('keydown',event=>{
   if(event.code==='Escape'&&!running&&menuStep>1&&!document.querySelector('dialog[open]')){event.preventDefault();if(mapDraft)cancelStartDraft();else setMenuStep(menuStep-1);return;}
   if(event.code==='Escape'&&!photo.active&&!document.querySelector('dialog[open]')&&running){event.preventDefault();if(event.repeat)return;toggleFlightMenu();return;}
   if(photo.active&&['Escape','KeyF'].includes(event.code)){
-    event.preventDefault();if(!event.repeat){exitPhotoMode();($('pauseOverlay').hidden?$('panelButton'):$('photoButton')).focus({preventScroll:true});}return;
+    event.preventDefault();if(!event.repeat)leavePhotoMode();return;
   }
   const code=event.code;
   if(photo.active){
@@ -1144,6 +1175,7 @@ window.addEventListener('keydown',event=>{
   if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)||document.querySelector('dialog[open]'))return;
   if(event.key==='?'){event.preventDefault();openDialog('helpDialog');return;}
   if(!running||!document.body.classList.contains('panel-hidden'))return;
+  if(code==='Space'&&document.activeElement?.tagName==='BUTTON'&&!$('pauseOverlay').hidden)return;
   if(code==='KeyC'){
     if(event.ctrlKey||event.metaKey||event.altKey)return;
     event.preventDefault();
@@ -1158,5 +1190,6 @@ window.addEventListener('keyup',event=>keys.delete(event.code));
 window.addEventListener('blur',()=>{stopInspectDrag();keys.clear();mobileControls.reset();if(running&&!paused)pauseFlight(true);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopInspectDrag();if(running&&!paused)pauseFlight(true);}});
 window.addEventListener('orientationchange',()=>mobileControls.reset());
+window.addEventListener('resize',positionFlightMenu);
 // Modules can run before a deferred vendor script in some hosts; initialize after load.
 if(document.readyState==='complete')init();else window.addEventListener('load',init,{once:true});

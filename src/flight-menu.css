@@ -1,0 +1,394 @@
+.pause-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: start end;
+  padding: max(14px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.pause-overlay:not(.crashed) {
+  padding-top: max(var(--pause-anchor-top, 14px), env(safe-area-inset-top));
+  padding-right: max(env(safe-area-inset-right), clamp(10px, var(--pause-anchor-right, 14px), calc(100% - 288px)));
+  background: linear-gradient(270deg, #08152291, #08152226 56%, transparent);
+}
+
+.pause-overlay.crashed {
+  place-items: center;
+  background: #080f18c4;
+  pointer-events: auto;
+}
+
+.flight-menu {
+  --pause-line: #b7d0de2b;
+  --pause-muted: #afc5d3;
+  --pause-gold: #efcf83;
+  --pause-row: 46px;
+  width: min(100%, 356px);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #839aaa #102332;
+  padding: 21px;
+  border: 1px solid #a2b9c642;
+  border-top: 2px solid #e4c57c;
+  border-radius: 6px;
+  background: #102332f5;
+  box-shadow: 0 16px 48px #030b1466;
+  color: #eef4f7;
+  pointer-events: auto;
+}
+
+.flight-menu h2 {
+  margin: 0 0 18px;
+  font: 600 clamp(25px, 4vw, 32px)/1.12 var(--font-game);
+  letter-spacing: -.025em;
+}
+
+.flight-menu-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.flight-menu-heading h2 {
+  margin: 0;
+}
+
+.flight-menu-actions {
+  display: grid;
+  gap: 5px;
+}
+
+.flight-menu .flight-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: var(--pause-row);
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: #1b3544b3;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.flight-menu-row > span:first-of-type {
+  flex: 1;
+}
+
+.flight-menu svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--pause-gold);
+}
+
+.flight-menu .flight-menu-row:hover,
+.flight-menu .flight-menu-back:hover {
+  border-color: #e4c57c80;
+  background: #284756;
+}
+
+.flight-menu #resumeButton {
+  margin-bottom: 3px;
+  background: var(--pause-gold);
+  color: #132635;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.flight-menu #resumeButton:hover {
+  background: #ffe2a1;
+}
+
+.flight-menu kbd {
+  min-width: 23px;
+  padding: 3px 5px;
+  color: var(--pause-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.flight-menu #resumeButton kbd {
+  border-color: #13263555;
+  color: inherit;
+}
+
+.flight-menu-chevron {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-inline: 3px;
+  border: solid var(--pause-gold);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+
+.flight-menu .flight-menu-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--pause-line);
+  border-radius: 4px;
+  background: transparent;
+}
+
+.flight-menu-back .flight-menu-chevron {
+  transform: rotate(-135deg);
+}
+
+.flight-menu .flight-menu-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 5px;
+  border-top: 1px solid var(--pause-line);
+}
+
+.flight-menu .flight-menu-footer button {
+  display: flex;
+  min-height: var(--pause-row);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pause-muted);
+  font-size: 14px;
+}
+
+.flight-menu .flight-menu-footer button:hover,
+.flight-menu .flight-menu-toggle:hover {
+  background: #99c4d318;
+  color: #fff;
+}
+
+.flight-menu #endButton {
+  margin-inline-start: auto;
+  color: #ead9bc;
+}
+
+.flight-menu :is(button, a, select):focus-visible,
+.flight-menu .flight-menu-toggle:has(input:focus-visible) {
+  outline: 2px solid #ffe2a1;
+  outline-offset: 2px;
+}
+
+.flight-menu-row small {
+  color: var(--pause-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.flight-menu .pause-location {
+  margin-top: 14px;
+  padding: 12px 11px 0;
+  border-top: 1px solid var(--pause-line);
+}
+
+.flight-menu .pause-location h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 7px;
+  font-size: 14px;
+}
+
+.flight-menu .pause-location p {
+  margin: 0 0 5px;
+  color: var(--pause-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.flight-menu .pause-location a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pause-row);
+  color: var(--pause-gold);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+
+.flight-menu-settings {
+  display: grid;
+  gap: 4px;
+}
+
+.flight-camera-setting,
+.flight-menu .flight-menu-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--pause-row);
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: #1b354478;
+  color: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+
+.flight-menu #flightCamera {
+  width: auto;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border: 1px solid #b7d0de54;
+  border-radius: 4px;
+  background: #102332;
+  color: inherit;
+  font-size: 14px;
+}
+
+.flight-menu .flight-menu-toggle {
+  position: relative;
+  cursor: pointer;
+}
+
+.flight-menu-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.flight-menu-switch {
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  padding: 2px;
+  border: 1px solid #a0b7c4;
+  border-radius: 12px;
+  background: #3c5260;
+}
+
+.flight-menu-switch::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e7f2f7;
+}
+
+.flight-menu-toggle[aria-pressed="true"] .flight-menu-switch,
+.flight-menu-toggle input:checked + .flight-menu-switch {
+  justify-content: flex-end;
+  border-color: var(--pause-gold);
+  background: var(--pause-gold);
+}
+
+.flight-menu-toggle[aria-pressed="true"] .flight-menu-switch::before,
+.flight-menu-toggle input:checked + .flight-menu-switch::before {
+  background: #132635;
+}
+
+.flight-menu #pauseText {
+  margin: -5px 0 16px;
+  color: var(--pause-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pause-overlay.crashed .flight-menu-actions > :not(#resumeButton),
+.pause-overlay.crashed :is(#resumeButton kbd, #restartButton) {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .flight-menu {
+    padding: 16px;
+  }
+}
+
+@media (pointer: coarse) {
+  .flight-menu kbd {
+    display: none;
+  }
+
+  .flight-menu #flightCamera {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 505px) and (max-height: 460px) {
+  .flight-menu {
+    width: min(100%, 456px);
+    padding: 15px;
+  }
+
+  #pauseHome .flight-menu-actions,
+  .flight-menu-settings,
+  .flight-menu-explore-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .flight-menu #resumeButton,
+  .flight-camera-setting {
+    grid-column: 1 / -1;
+  }
+
+  .flight-menu .pause-location {
+    margin: 0;
+    padding: 3px 0 0 12px;
+    border: 0;
+    border-left: 1px solid var(--pause-line);
+  }
+}
+
+@media (min-width: 560px) and (max-height: 460px) {
+  #pauseHome .flight-menu-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #pauseHome .flight-menu-row:not(#resumeButton) {
+    gap: 7px;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+
+  #pauseHome .flight-menu-row:not(#resumeButton) kbd {
+    display: none;
+  }
+}
+
+@media (max-height: 360px) {
+  .flight-menu {
+    padding: 12px;
+  }
+
+  .flight-menu h2 {
+    margin-bottom: 10px;
+  }
+
+  .flight-menu-heading h2 {
+    margin-bottom: 0;
+  }
+
+  .flight-menu-footer {
+    margin-top: 7px;
+  }
+}

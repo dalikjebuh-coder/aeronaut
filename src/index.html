@@ -8,9 +8,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f3c969'/%3E%3Cpath d='M32 9 38 27 55 37 55 42 37 36 36 48 42 53 42 56 32 53 22 56 22 53 28 48 27 36 9 42 9 37 26 27Z' fill='%231d2522'/%3E%3C/svg%3E">
   <link rel="preload" href="/images/hangar-highWing-v1.jpg" as="image"><link rel="preload" href="/images/flyatlas-2-original.png" as="image">
   <link rel="stylesheet" href="/vendor/Widgets/widgets.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/game-ui.css?v=rain-glass-20261202"><link rel="stylesheet" href="/loading-screen.css"><link rel="stylesheet" href="/horizon.css"><link rel="stylesheet" href="/free-flight.css"><link rel="stylesheet" href="/mission-selection.css"><link rel="stylesheet" href="/destination-globe.css"><link rel="stylesheet" href="/campaign.css"><link rel="stylesheet" href="/mobile-flight.css?v=mobile-lever-20261115"><link rel="stylesheet" href="/brand-logo.css">
+  <link rel="stylesheet" href="/flight-menu.css?v=anchored-pause-20261211">
   <script src="/config.js"></script>
   <script>window.CESIUM_BASE_URL='/vendor/';</script>
-  <script src="/vendor/Cesium.js" defer></script><script src="/app.js?v=sunset-ground-20261209" type="module"></script>
+  <script src="/vendor/Cesium.js" defer></script><script src="/app.js?v=anchored-pause-20261211" type="module"></script>
 </head>
 <body class="horizon-ui">
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -203,30 +204,55 @@
           <div class="mission-result-actions"><button id="resultNext" class="primary">Další mise</button><div class="result-secondary-actions"><button id="resultRetry">Zkusit znovu</button><button id="resultMenu">Zpět na mise</button><button id="resultContinue">Volný let</button></div></div>
         </div>
       </div>
-      <div id="pauseOverlay" class="pause-overlay" hidden><section class="pause-card flight-menu" aria-labelledby="pauseTitle">
-        <div class="flight-menu-top"><span class="eyebrow" id="pauseEyebrow">HERNÍ MENU</span><button id="flightMenuClose" class="close" aria-label="Zavřít menu a pokračovat v letu">×</button></div>
-        <h2 id="pauseTitle">Let pozastaven</h2><p id="pauseText">Tažením myši se rozhlédni, kolečkem přibližuj.</p>
-        <button id="resumeButton" class="primary">Pokračovat v letu <kbd>Esc</kbd></button>
-        <section class="flight-menu-section flight-menu-explore"><h3>Prozkoumat</h3><div class="flight-menu-grid">
-          <button id="photoButton" class="flight-menu-action"><svg aria-hidden="true"><use href="#photo-icon"/></svg><span>Fotografie</span><kbd>F</kbd></button>
-          <button id="guideJournalButton" class="flight-menu-action">Sbírka míst</button>
-          <button id="badgeJournalButton" class="flight-menu-action">Sbírka odznaků</button>
-        </div></section>
-        <section class="flight-menu-section flight-menu-settings"><h3>Nastavení</h3>
-          <div class="flight-camera-setting" role="group" aria-label="Pohled kamery"><span class="flight-camera-label">Pohled kamery <kbd>C</kbd></span><div class="flight-camera-options">
-            <button type="button" data-flight-camera="chase" aria-pressed="true">Za letadlem</button>
-            <button type="button" data-flight-camera="distant" aria-pressed="false">Z dálky</button>
-            <button type="button" data-flight-camera="overhead" aria-pressed="false">Shora</button>
-            <button type="button" data-flight-camera="front" aria-pressed="false">Zepředu</button>
-            <button type="button" data-flight-camera="cinematic" aria-pressed="false">Filmová kamera</button>
-            <button type="button" data-flight-camera="roof" aria-pressed="false">Nad kabinou</button>
-          </div></div>
-          <button id="soundButton" class="flight-menu-toggle" aria-pressed="true"><span>Zvuk</span><span class="flight-menu-switch" aria-hidden="true"></span></button>
-          <button id="guideButton" class="flight-menu-toggle" aria-pressed="true"><span>Průvodce místy</span><span class="flight-menu-switch" aria-hidden="true"></span></button>
-          <label class="camera-motion-option"><span>Chvění kamery</span><input type="checkbox" id="cameraMotion" checked></label>
-        </section>
-        <details id="pauseLocation" class="pause-location" hidden><summary>Moje poloha</summary><p id="pauseCoordinates" class="pause-coordinates"></p><a id="pauseMapsLink" class="pause-map-link" target="_blank" rel="noopener noreferrer">Otevřít v Google Mapách ↗</a><p id="pauseDemoNote" class="pause-demo-note" hidden>Tréninková krajina je smyšlená. Odkaz ukáže odpovídající souřadnice.</p></details>
-        <div class="flight-menu-footer"><button id="restartButton" class="flight-menu-secondary">Začít znovu <kbd>R</kbd></button><button id="endButton" class="flight-menu-leave">Ukončit let</button></div>
+      <div id="pauseOverlay" class="pause-overlay" hidden><section id="flightMenu" class="flight-menu" role="dialog" aria-labelledby="pauseHomeTitle">
+        <div id="pauseHome">
+          <h2 id="pauseHomeTitle">Let pozastaven</h2>
+          <p id="pauseText" hidden></p>
+          <div class="flight-menu-actions">
+            <button id="resumeButton" class="flight-menu-row"><span id="resumeLabel">Pokračovat v letu</span><kbd>Esc</kbd></button>
+            <button id="photoButton" class="flight-menu-row"><svg aria-hidden="true"><use href="#photo-icon"/></svg><span>Fotorežim</span><kbd>F</kbd></button>
+            <button id="pauseExploreButton" class="flight-menu-row" aria-controls="pauseExplore"><svg aria-hidden="true"><use href="#globe"/></svg><span>Prozkoumat</span><span class="flight-menu-chevron" aria-hidden="true"></span></button>
+            <button id="pauseSettingsButton" class="flight-menu-row" aria-controls="pauseSettings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span>Nastavení</span><span class="flight-menu-chevron" aria-hidden="true"></span></button>
+          </div>
+          <div class="flight-menu-footer">
+            <button id="restartButton"><span>Začít znovu</span><kbd>R</kbd></button>
+            <button id="endButton">Ukončit let</button>
+          </div>
+        </div>
+        <div id="pauseExplore" hidden>
+          <div class="flight-menu-heading"><button id="pauseExploreBack" class="flight-menu-back" aria-label="Zpět do pauzy"><span class="flight-menu-chevron" aria-hidden="true"></span></button><h2 id="pauseExploreTitle">Prozkoumat</h2></div>
+          <div class="flight-menu-explore-content">
+            <div class="flight-menu-actions">
+              <button id="guideJournalButton" class="flight-menu-row"><span>Sbírka míst</span><small id="pauseCollectionCount"></small><span class="flight-menu-chevron" aria-hidden="true"></span></button>
+              <button id="badgeJournalButton" class="flight-menu-row"><span>Sbírka odznaků</span><span class="flight-menu-chevron" aria-hidden="true"></span></button>
+            </div>
+            <section id="pauseLocation" class="pause-location" aria-labelledby="pauseLocationTitle" hidden>
+              <h3 id="pauseLocationTitle"><svg aria-hidden="true"><use href="#pin"/></svg>Moje poloha</h3>
+              <p id="pauseCoordinates"></p>
+              <p id="pauseDemoNote" hidden>Tréninková krajina je smyšlená.</p>
+              <a id="pauseMapsLink" target="_blank" rel="noopener noreferrer">Otevřít v Google Mapách ↗</a>
+            </section>
+          </div>
+        </div>
+        <div id="pauseSettings" hidden>
+          <div class="flight-menu-heading"><button id="pauseSettingsBack" class="flight-menu-back" aria-label="Zpět do pauzy"><span class="flight-menu-chevron" aria-hidden="true"></span></button><h2 id="pauseSettingsTitle">Nastavení</h2></div>
+          <div class="flight-menu-settings">
+            <div class="flight-camera-setting">
+              <label for="flightCamera">Pohled kamery</label>
+              <select id="flightCamera">
+                <option value="chase">Za letadlem</option>
+                <option value="distant">Z dálky</option>
+                <option value="overhead">Shora</option>
+                <option value="front">Zepředu</option>
+                <option value="cinematic">Filmová kamera</option>
+                <option value="roof" id="roofCameraOption">Nad kabinou</option>
+              </select>
+            </div>
+            <label class="flight-menu-toggle"><span>Chvění kamery</span><input type="checkbox" id="cameraMotion" checked><span class="flight-menu-switch" aria-hidden="true"></span></label>
+            <button id="soundButton" class="flight-menu-toggle" aria-pressed="true"><span>Zvuk</span><span class="flight-menu-switch" aria-hidden="true"></span></button>
+            <button id="guideButton" class="flight-menu-toggle" aria-pressed="true"><span>Průvodce místy</span><span class="flight-menu-switch" aria-hidden="true"></span></button>
+          </div>
+        </div>
       </section></div>
       <section id="photoPanel" class="photo-panel" aria-label="Fotografický režim" hidden>
         <div class="photo-heading"><span class="eyebrow">FOTOGRAFICKÝ REŽIM</span><button id="photoExit" class="close" aria-label="Zpět do pauzy">×</button></div>

@@ -9,26 +9,28 @@ import {hasPilotCockpit} from '../src/pilot-cockpit.js';
 const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 
 test('C cycles the flight camera once per press and synchronizes saved and menu selection',()=>{
-  const handlers=new Map(),saved=new Map(),buttons=FLIGHT_CAMERA_MODES.map(mode=>({dataset:{flightCamera:mode},setAttribute(name,value){this[name]=value;}}));
+  const handlers=new Map(),saved=new Map(),roofOption={};
+  const cameraSelect={value:'chase',selectedOptions:[{textContent:'Kamera'}]};
+  const elements={flightCamera:cameraSelect,roofCameraOption:roofOption,aircraftModel:{value:'fighter'}};
   let updates=0;
-  const context=vm.createContext({FLIGHT_CAMERA_MODES,hasPilotCockpit,$:()=>({hidden:true,value:'fighter'}),
+  const context=vm.createContext({FLIGHT_CAMERA_MODES,hasPilotCockpit,$:id=>elements[id]||{hidden:true},
     window:{addEventListener:(name,handler)=>handlers.set(name,handler)},
-    document:{activeElement:{tagName:'BODY'},querySelector:()=>null,querySelectorAll:()=>buttons,body:{classList:{contains:()=>true}}},
+    document:{activeElement:{tagName:'BODY'},querySelector:()=>null,body:{classList:{contains:()=>true}}},
     localStorage:{setItem:(key,value)=>saved.set(key,value)},stopInspectDrag:()=>{},updateCamera:()=>updates++,notice:()=>{}
   });
   vm.runInContext(`let running=true,paused=false,crashed=false,busy=false,mapDraft=null,menuStep=3,flightCameraMode='chase',flightOrbit={};const photo={active:false},keys=new Set(),FLIGHT_CAMERA_STORAGE_KEY='camera';`+
-    app.slice(app.indexOf('function syncFlightCameraButtons(){'),app.indexOf('\nsyncFlightCameraButtons();'))+
+    app.slice(app.indexOf('function syncFlightCameraSelect(){'),app.indexOf("\n$('photoDistance').oninput="))+
     app.slice(app.indexOf("window.addEventListener('keydown'"),app.indexOf("window.addEventListener('keyup'")),context);
   const press=(extra={})=>handlers.get('keydown')({code:'KeyC',preventDefault(){},...extra});
   for(const mode of ['distant','overhead','front','cinematic','roof','chase']){
     press();
     assert.equal(saved.get('camera'),mode);
-    assert.deepEqual(buttons.filter(button=>button['aria-pressed']==='true').map(button=>button.dataset.flightCamera),[mode]);
+    assert.equal(cameraSelect.value,mode);
     press({repeat:true});
     assert.equal(saved.get('camera'),mode);
   }
   assert.equal(updates,6);
-  assert.equal(buttons.find(button=>button.dataset.flightCamera==='roof').textContent,'Z kabiny');
+  assert.equal(roofOption.textContent,'Z kabiny');
   assert.equal(vm.runInContext('flightOrbit',context),null);
   for(const flag of ['paused','crashed','busy','photo.active']){
     vm.runInContext(`${flag}=true`,context);press();vm.runInContext(`${flag}=false`,context);
@@ -36,6 +38,10 @@ test('C cycles the flight camera once per press and synchronizes saved and menu 
   press({ctrlKey:true});press({metaKey:true});press({altKey:true});
   vm.runInContext("document.activeElement.tagName='INPUT'",context);press();
   assert.equal(updates,6,'typing, repeat, modified shortcuts and inactive flight states do not change the view');
+  cameraSelect.value='overhead';
+  cameraSelect.onchange({currentTarget:cameraSelect});
+  assert.equal(saved.get('camera'),'overhead');
+  assert.equal(updates,7);
 });
 
 test('flight HUD tracks changing map credits without reserving space for a toolbar',()=>{
@@ -60,14 +66,20 @@ test('flight HUD tracks changing map credits without reserving space for a toolb
   layout.destroy();assert.ok(disconnected);
 });
 
-test('menu icon and Esc share pause behavior; P and automatic pause leave settings closed',()=>{
+test('pause menu opens on the main page and Escape returns from subpages before resuming',()=>{
   const elements=new Map(),classes=new Set(),events=[],handlers=new Map();
+  const overlayBounds={top:12,right:980},triggerBounds={bottom:68,right:915};
+  const anchorStyles=new Map();
   const $=id=>{
     if(!elements.has(id))elements.set(id,{
       hidden:['pauseOverlay','pauseHint','missionResult'].includes(id),attributes:{},classList:{remove:()=>{}},
+      tagName:id.endsWith('Button')?'BUTTON':'DIV',
       setAttribute(name,value){this.attributes[name]=value;},
-      focus(){events.push(`focus:${id}`);},
-      hasPointerCapture:()=>false
+      getBoundingClientRect:()=>id==='panelButton'?triggerBounds:overlayBounds,
+      style:{setProperty:(name,value)=>anchorStyles.set(name,value)},
+      focus(){events.push(`focus:${id}`);context.document.activeElement=this;},
+      hasPointerCapture:()=>false,
+      contains:element=>element===$('resumeButton')
     });
     return elements.get(id);
   };
@@ -83,7 +95,8 @@ test('menu icon and Esc share pause behavior; P and automatic pause leave settin
     let running=true,paused=false,crashed=false,mapDraft=null,menuStep=3,busy=false;
     const photo={active:false,drag:null},state={heading:40},keys=new Set();
     let inspectHeading,inspectElevation,inspectDistance;
-  `+app.slice(app.indexOf('function setFlightMenuVisible('),app.indexOf('function syncPhotoControls('))+
+  `+app.slice(app.indexOf('function positionFlightMenu('),app.indexOf('function syncPhotoControls('))+
+    app.slice(app.indexOf('function leavePhotoMode('),app.indexOf('function resetPhotoCamera('))+
     app.slice(app.indexOf("window.addEventListener('keydown'"),app.indexOf("window.addEventListener('keyup'")),context);
   const press=(code,repeat=false)=>{let prevented=false;handlers.get('keydown')({code,repeat,preventDefault:()=>{prevented=true;}});return prevented;};
 
@@ -93,10 +106,28 @@ test('menu icon and Esc share pause behavior; P and automatic pause leave settin
   assert.equal($('pauseOverlay').hidden,false);
   assert.equal($('pauseHint').hidden,true);
   assert.equal($('panelButton').attributes['aria-expanded'],'true');
+  assert.equal(anchorStyles.get('--pause-anchor-top'),'64px');
+  assert.equal(anchorStyles.get('--pause-anchor-right'),'65px');
+  triggerBounds.bottom=56;
+  triggerBounds.right=966;
+  vm.runInContext('positionFlightMenu()',context);
+  assert.equal(anchorStyles.get('--pause-anchor-top'),'52px');
+  assert.equal(anchorStyles.get('--pause-anchor-right'),'14px');
   assert.ok(classes.has('flight-menu-open'));
   assert.ok(events.includes('focus:resumeButton'));
+  assert.equal(press('Space'),false,'a focused menu button receives its native Space activation');
   assert.equal(press('Escape',true),true);
   assert.equal($('pauseOverlay').hidden,false,'key repeat must not close the menu');
+  vm.runInContext("showFlightMenuPage('pauseSettings','pauseSettingsBack')",context);
+  assert.equal($('pauseSettings').hidden,false);
+  press('Escape');
+  assert.equal($('pauseSettings').hidden,true);
+  assert.equal($('pauseHome').hidden,false);
+  assert.equal($('pauseOverlay').hidden,false);
+  assert.equal(events.at(-1),'focus:pauseSettingsButton');
+  vm.runInContext("showFlightMenuPage('pauseExplore','pauseExploreBack');backToFlightMenu()",context);
+  assert.equal($('pauseExplore').hidden,true);
+  assert.equal(events.at(-1),'focus:pauseExploreButton');
   assert.equal(press('Escape'),true);
   assert.equal(vm.runInContext('paused',context),false);
   assert.equal($('pauseOverlay').hidden,true);
