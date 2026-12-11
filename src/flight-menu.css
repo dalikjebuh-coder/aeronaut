@@ -262,6 +262,7 @@
 
 .flight-menu .flight-menu-toggle {
   position: relative;
+  margin: 0;
   cursor: pointer;
 }
 
@@ -377,11 +378,16 @@
 
 @media (max-height: 360px) {
   .flight-menu {
-    padding: 12px;
+    --pause-row: 44px;
+    padding: 10px 12px;
   }
 
   .flight-menu h2 {
     margin-bottom: 10px;
+  }
+
+  .flight-menu-heading {
+    margin-bottom: 8px;
   }
 
   .flight-menu-heading h2 {
