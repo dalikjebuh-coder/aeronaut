@@ -7,11 +7,11 @@
   <meta name="description" content="FlyAtlas 2: Around the World. Vyber si letadlo, podmínky a místo na světě. Volný let a mise ve 3D letecké hře.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f3c969'/%3E%3Cpath d='M32 9 38 27 55 37 55 42 37 36 36 48 42 53 42 56 32 53 22 56 22 53 28 48 27 36 9 42 9 37 26 27Z' fill='%231d2522'/%3E%3C/svg%3E">
   <link rel="preload" href="/images/hangar-highWing-v1.jpg" as="image"><link rel="preload" href="/images/flyatlas-2-original.png" as="image">
-  <link rel="stylesheet" href="/vendor/Widgets/widgets.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/game-ui.css?v=rain-glass-20261202"><link rel="stylesheet" href="/loading-screen.css"><link rel="stylesheet" href="/horizon.css"><link rel="stylesheet" href="/free-flight.css"><link rel="stylesheet" href="/mission-selection.css"><link rel="stylesheet" href="/destination-globe.css"><link rel="stylesheet" href="/campaign.css"><link rel="stylesheet" href="/mobile-flight.css?v=mobile-lever-20261115"><link rel="stylesheet" href="/brand-logo.css">
+  <link rel="stylesheet" href="/vendor/Widgets/widgets.css"><link rel="stylesheet" href="/style.css?v=flight-hud-20261212"><link rel="stylesheet" href="/game-ui.css?v=rain-glass-flight-hud-20261212"><link rel="stylesheet" href="/loading-screen.css"><link rel="stylesheet" href="/horizon.css?v=flight-hud-20261212"><link rel="stylesheet" href="/free-flight.css"><link rel="stylesheet" href="/mission-selection.css"><link rel="stylesheet" href="/destination-globe.css"><link rel="stylesheet" href="/campaign.css"><link rel="stylesheet" href="/flight-hud.css?v=flight-hud-20261212"><link rel="stylesheet" href="/mobile-flight.css?v=flight-hud-map-sources-20261212"><link rel="stylesheet" href="/brand-logo.css">
   <link rel="stylesheet" href="/flight-menu.css?v=anchored-pause-compact-20261211">
   <script src="/config.js"></script>
   <script>window.CESIUM_BASE_URL='/vendor/';</script>
-  <script src="/vendor/Cesium.js" defer></script><script src="/app.js?v=free-flight-performance-20261211" type="module"></script>
+  <script src="/vendor/Cesium.js" defer></script><script src="/app.js?v=flight-hud-map-sources-20261212" type="module"></script>
 </head>
 <body class="horizon-ui">
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -160,6 +160,7 @@
     </aside>
     <section id="scene" aria-label="3D letecký simulátor">
       <div id="cesiumContainer"></div>
+      <button id="mobileMapSources" type="button" aria-expanded="false" aria-controls="mapCredits">Zdroje map</button>
       <canvas id="rainCanvas" class="rain-layer" aria-hidden="true" hidden></canvas>
       <div id="loading" class="loading" role="status" aria-live="polite" aria-atomic="true">
         <div class="loading-brand" aria-label="FlyAtlas 2: Around the World">
@@ -176,7 +177,30 @@
         <div id="pauseHint" class="pause-hint" hidden>Let pozastaven <kbd>P</kbd><span>Esc · menu</span></div>
         <section id="guideCard" class="geography-card" aria-label="Nad čím prolétáte" hidden><div class="geography-card-photo"><img id="guidePhoto" alt=""><div id="guidePhotoEmpty" class="geography-photo-empty" hidden>Fotografie není k dispozici</div><span id="guideLanguage" class="geography-photo-kicker">Nad čím prolétáte</span><button id="guideClose" aria-label="Zavřít kartu místa">×</button></div><div class="geography-card-body"><div class="geography-meta"><span id="guideDiscovered"></span><strong id="guideDistance"></strong></div><h2 id="guideName"></h2><p id="guideText"></p><div class="geography-card-collection"><span id="guideCardCollection"></span></div><details class="horizon-guide-sources"><summary>Zdroje</summary><a id="guideSource" target="_blank" rel="noopener noreferrer">Zdroj: Wikipedie ↗</a><a id="guidePhotoCredit" class="place-photo-credit" target="_blank" rel="noopener noreferrer"></a><small class="geography-text-credit">Text: autoři Wikipedie · CC BY-SA 4.0 · zkráceno</small></details></div><div class="geography-card-timer"><i id="guideCardTime"></i></div></section>
         <div id="reticle"><span></span><i></i><span></span></div>
-        <div class="instruments"><div><span>RYCHLOST</span><strong id="speedDisplay">187</strong><small>km/h</small></div><div><span>VÝŠKA</span><strong id="altitudeDisplay">600</strong><small>m</small></div><div><span>STOUPÁNÍ</span><strong id="climbDisplay">0.0</strong><small>m/s</small></div><div class="throttle-stat"><span>VÝKON</span><strong id="throttleDisplay">65</strong><small>%</small><div class="power-track"><i id="powerFill"></i></div></div></div>
+        <div class="flight-instruments" role="group" aria-label="Letové přístroje">
+          <div class="flight-speed" id="speedGauge">
+            <span class="flight-speed-ticks" aria-hidden="true"></span>
+            <span class="flight-speed-index" aria-hidden="true"></span>
+            <span class="flight-instrument-label">Rychlost</span>
+            <div class="flight-instrument-reading"><strong id="speedDisplay">165</strong><small>km/h</small></div>
+          </div>
+          <div class="flight-altimeter">
+            <div class="flight-elevation">
+              <span class="flight-instrument-label">Výška</span>
+              <div class="flight-instrument-reading"><strong id="altitudeDisplay">600</strong><small>m</small></div>
+            </div>
+            <div class="flight-climb" id="climbGauge" role="group" aria-label="Vertikální rychlost">
+              <span class="flight-climb-arrow" aria-hidden="true"></span>
+              <div class="flight-climb-reading"><strong id="climbDisplay">0.0</strong> <small>m/s</small></div>
+              <span class="flight-climb-scale" aria-hidden="true"></span>
+            </div>
+            <div class="flight-power">
+              <span class="flight-instrument-label">Výkon</span>
+              <span class="flight-power-track" aria-hidden="true"><i id="powerFill"></i></span>
+              <span class="flight-power-reading"><strong id="throttleDisplay">65</strong><small> %</small></span>
+            </div>
+          </div>
+        </div>
         <div class="radar"><div class="radar-heading"><span>NAVIGACE</span><strong id="radarRange">5 km</strong></div><div id="radarOrientation" class="radar-orientation" hidden>↑ Sever nahoře · ▲ Ty · <b>● Další bod</b></div><canvas id="radar" width="220" height="180" aria-label="Orientační plán letu"></canvas><div id="radarMissionGuide" class="radar-mission-guide" hidden><div class="radar-target-heading"><span id="radarNextGate">DALŠÍ BRÁNA</span><span id="radarMissionTimer">00:00.0</span></div><strong id="radarNextName"></strong><div class="radar-target-course"><b id="radarDirectionArrow" aria-hidden="true">↑</b><span id="radarTargetDirection"></span><strong id="radarTargetDistance"></strong></div><small id="radarTargetHeight"></small></div><div id="radarLegend" class="radar-legend" hidden><span>● Splněné</span><span>◉ Další</span><span>○ Zbývající</span></div><div class="radar-footer"><span id="timeDisplay">00:00</span><span id="distanceDisplay">0.0 km</span></div></div>
         <div class="keyboard-hint"><kbd>↑</kbd> klesat <kbd>↓</kbd> stoupat <kbd>←</kbd><kbd>→</kbd> náklon <kbd>W</kbd><kbd>S</kbd> výkon</div>
         <div id="touchControls" aria-label="Dotykové ovládání letu">

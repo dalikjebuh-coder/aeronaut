@@ -1,5 +1,5 @@
 import {missionRecordKey,readMissionRecord,starsForMedal} from './mission-performance.js';
-import {RAD,EARTH,GROUND_CLEARANCE,initialFlight,stepFlight,resolveGroundContact,landingFailureReason,offsetMeters,AIRCRAFT_PROFILES,aircraftProfile,selectFlightAircraft} from './flight.js?v=flight-performance';
+import {RAD,EARTH,GROUND_CLEARANCE,clamp,initialFlight,stepFlight,resolveGroundContact,landingFailureReason,offsetMeters,AIRCRAFT_PROFILES,aircraftProfile,selectFlightAircraft} from './flight.js?v=flight-performance';
 import {createDemo,createAircraft,DEMO_ORIGIN,demoHeight} from './world.js?v=flight-performance';
 import {createCityLabels} from './city-labels.js';
 import {createEngineAudio} from './engine-audio.js';
@@ -636,9 +636,21 @@ function updateCamera(){
 }
 function updateHUD(){
   updateLandingNotice();
-  $('speedDisplay').textContent=Math.round(state.speed*3.6);$('altitudeDisplay').textContent=Math.round(state.altitude).toLocaleString('cs-CZ');
+  const profile=aircraftProfile(state.model);
+  const {speed,altitude,verticalSpeed,throttle}=state;
+  const climb=Math.round(Math.abs(verticalSpeed)*10)/10;
+  const climbSign=climb===0?'':verticalSpeed>0?'+':'−';
+  const climbRange=profile.maxSpeed*Math.sin(Math.max(profile.pitchUp,profile.pitchDown)*RAD);
+  $('speedDisplay').textContent=Math.round(speed*3.6);
+  $('speedGauge').style.setProperty('--speed-sweep',`${clamp(speed/profile.maxSpeed,0,1)*260}deg`);
+  $('altitudeDisplay').textContent=Math.round(altitude).toLocaleString('cs-CZ');
+  $('climbDisplay').textContent=climbSign+climb.toFixed(1);
+  $('climbGauge').dataset.direction=climbSign==='+'?'up':climbSign==='−'?'down':'level';
+  $('climbGauge').style.setProperty('--climb-position',`${50-clamp(verticalSpeed/climbRange,-1,1)*50}%`);
+  $('throttleDisplay').textContent=Math.round(throttle*100);
+  $('powerFill').style.setProperty('--power-level',throttle);
   engineAudio.setThrottle(state.enginePower,state.speed);
-  $('climbDisplay').textContent=(state.verticalSpeed>=0?'+':'')+state.verticalSpeed.toFixed(1);$('throttleDisplay').textContent=Math.round(state.throttle*100);$('powerFill').style.height=`${state.throttle*100}%`;mobileControls.setThrottle(state.throttle,state.engineLimit??1);
+  mobileControls.setThrottle(throttle,state.engineLimit??1);
   $('headingDisplay').textContent=`${String(Math.round(state.heading/RAD)%360).padStart(3,'0')}°`;
   $('headingCardinal').textContent=cardinalDirection(state.heading);
   $('timeDisplay').textContent=`${String(Math.floor(state.elapsed/60)).padStart(2,'0')}:${String(Math.floor(state.elapsed%60)).padStart(2,'0')}`;$('distanceDisplay').textContent=`${(state.distance/1000).toFixed(1)} km`;
@@ -721,6 +733,24 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 function openDialog(id){if(running&&!paused)pauseFlight(true);keys.clear();mobileControls.reset();$(id).showModal();}
+function installMobileMapCredits(){
+  const credits=viewer.cesiumWidget.creditDisplay.container;
+  const button=$('mobileMapSources');
+  credits.querySelector('.cesium-credit-textContainer').id='mapCredits';
+  credits.append(button);
+  button.onclick=()=>button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true'));
+  document.addEventListener('pointerdown',({target})=>{
+    if(button.getAttribute('aria-expanded')==='true'&&!credits.contains(target)){
+      button.setAttribute('aria-expanded','false');
+    }
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.target===button&&event.code==='Space'){event.stopPropagation();return;}
+    if(event.key!=='Escape'||button.getAttribute('aria-expanded')!=='true'||!button.getClientRects().length)return;
+    event.preventDefault();event.stopPropagation();
+    button.setAttribute('aria-expanded','false');button.focus({preventScroll:true});
+  });
+}
 async function init(){
   try{
     loading('Spouštím 3D prostředí…',{completed:0,total:3,description:'Připravuji svět a hangár'});
@@ -734,6 +764,7 @@ async function init(){
     viewer.scene.sunBloom=true;
     weatherEffects=createWeatherEffects(viewer,()=>running,$('rainCanvas'));
     installFlightUiLayout({document});
+    installMobileMapCredits();
     viewer.scene.globe.baseColor=C.Color.fromCssColorString('#7a9466');viewer.scene.globe.enableLighting=false;viewer.scene.globe.depthTestAgainstTerrain=true;
     viewer.scene.backgroundColor=C.Color.fromCssColorString('#a4c3ca');viewer.scene.fog.density=0.00012;viewer.resolutionScale=Math.min(devicePixelRatio,1.5)/devicePixelRatio;
     viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=30;
