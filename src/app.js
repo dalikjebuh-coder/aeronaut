@@ -263,26 +263,31 @@ function syncControls({keepGlobeView=false}={}){
   $('locationSearch').hidden=mode!=='google'||isRace();
   locationSearch?.refresh();
 }
+function renderLocationSearchCredits(){
+  const container=$('locationSearchCredits');
+  const credits=new Map([...searchCredits,...searchPreviewCredits].map(credit=>[credit.id,credit]));
+  container.replaceChildren(...Array.from(credits.values(),credit=>credit.element.cloneNode(true)));
+  container.hidden=credits.size===0;
+}
 function clearLocationPreviewCredits(){
-  for(const credit of searchPreviewCredits)viewer.scene.frameState.creditDisplay.removeStaticCredit(credit);
   searchPreviewCredits=[];
+  renderLocationSearchCredits();
 }
 function showLocationSearchCredits(results){
-  clearLocationPreviewCredits();
-  for(const result of results)for(const credit of C.GeocoderService.getCreditsFromResult(result)||[]){
-    if([...searchCredits,...searchPreviewCredits].some(existing=>existing.id===credit.id))continue;
-    viewer.scene.frameState.creditDisplay.addStaticCredit(credit);searchPreviewCredits.push(credit);
-  }
+  searchPreviewCredits=results.flatMap(result=>C.GeocoderService.getCreditsFromResult(result)||[]);
+  renderLocationSearchCredits();
 }
 function clearLocationCredits(){
   for(const credit of searchCredits)viewer.scene.frameState.creditDisplay.removeStaticCredit(credit);
   searchCredits=[];
+  renderLocationSearchCredits();
 }
 function useSearchLocation(place){
   mapDraft=null;
   clearLocationCredits();
   searchCredits=C.GeocoderService.getCreditsFromResult(place.result)||[];
   for(const credit of searchCredits)viewer.scene.frameState.creditDisplay.addStaticCredit(credit);
+  renderLocationSearchCredits();
   locationKey='custom';customLocation={lat:place.lat,lon:place.lon,name:place.name};
   showError('');syncControls();overview();$('startButton').focus({preventScroll:true});
 }

@@ -38,6 +38,12 @@ body.horizon-ui{font-family:'DM Sans',Arial,sans-serif;color:var(--text);font-si
 @media(prefers-reduced-motion:reduce){.horizon-ui *{scroll-behavior:auto!important;transition:none!important}}
 
 /* Attribution has its own bottom row; it must not intercept flight buttons. */
+/* Before takeoff, the menu uses its own imagery and destination globe. */
+.horizon-ui:not(.flying) #scene{background:var(--game-bg)}
+.horizon-ui:not(.flying) #scene :is(#cesiumContainer,.scene-bottom){visibility:hidden}
+.location-search-credits{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:#b8cbd7;font-size:12px}
+.location-search-credits a{color:inherit}
+.location-search-credits img{vertical-align:middle}
 .horizon-ui.flying:not(.photo-mode) .cesium-viewer-bottom{bottom:4px!important}
 .horizon-ui.flying .scene-bottom{display:none}
 @media(max-width:680px){
