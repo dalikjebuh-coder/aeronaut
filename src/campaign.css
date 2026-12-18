@@ -199,18 +199,30 @@
 .horizon-ui .result-secondary-actions button:hover{color:#f6dda4;background:none}
 .horizon-ui .result-secondary-actions #resultMenu.primary{order:-1;flex-basis:100%;min-height:57px;margin-bottom:5px;background:#f1cf82;color:#172733;font-size:17px}
 .horizon-ui .result-secondary-actions #resultMenu.primary:hover{background:#ffe0a1}
+.horizon-ui .result-animate{
+ --rank-time:0s;--badge-time:0s;--reward-time:0s;
+ --badge-start:calc(.85s + var(--rank-time));
+ --reward-start:calc(var(--badge-start) + var(--badge-time));
+ --actions-start:calc(var(--reward-start) + var(--reward-time))
+}
+.result-animate:has(#resultPromotion:not([hidden])){--rank-time:.82s}
+.result-animate:has(#resultAchievement:not([hidden])){--badge-time:.82s}
+.result-animate:has(#resultPlane:not([hidden])){--reward-time:.7s}
+.result-animate:has(#resultUnlocks:not([hidden])){--reward-time:.36s}
+.horizon-ui #resultActions [hidden]{display:none}
+.horizon-ui #resultContinue{width:100%;min-height:44px;font-size:15px;color:#dae7ef}
 .horizon-ui .result-animate .result-heading{animation:result-rise .28s ease-out both}
 .horizon-ui .result-animate .result-star{animation:result-star-pop .3s cubic-bezier(.2,.8,.25,1.2) both}
 .horizon-ui .result-animate .result-star:nth-child(1){animation-delay:.28s}
 .horizon-ui .result-animate .result-star:nth-child(2){animation-delay:.43s}
 .horizon-ui .result-animate .result-star:nth-child(3){animation-delay:.58s}
 .horizon-ui .result-animate #resultMedalName{animation:result-rise .25s .65s ease-out both}
-.horizon-ui .result-animate .result-promotion{animation:result-stamp .52s .68s ease-out both}
-.horizon-ui .result-animate .result-license::after{animation:result-sweep .48s .85s ease-out both}
-.horizon-ui .result-animate .result-unlock{animation:result-rise .25s .95s ease-out both}
-.horizon-ui .result-animate .mission-result-actions{animation:result-actions-in .35s .55s ease-out both}
+.horizon-ui .result-animate .result-promotion{animation:result-stamp .56s .85s cubic-bezier(.2,.8,.25,1.15) both}
+.horizon-ui .result-animate .result-license::after{animation:result-sweep .5s 1.15s ease-out both}
+.horizon-ui .result-animate .result-unlock{animation:result-rise .3s var(--reward-start) ease-out both}
+.horizon-ui .result-animate .mission-result-actions{animation:result-actions-in .32s var(--actions-start) ease-out both}
 @keyframes result-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@keyframes result-actions-in{from{opacity:.72;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes result-actions-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes result-star-pop{from{opacity:0;transform:scale(.72)}to{opacity:1;transform:scale(1)}}
 @keyframes result-stamp{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes result-sweep{to{transform:translateX(130%)}}
@@ -340,3 +352,28 @@
 .horizon-ui .mission-detail-dialog .briefing-aircraft-control select{width:100%;min-width:0;height:100%;margin:0;padding:0 9px;border:0;border-radius:0;background:#152b3a;color:#e8f0f2;font-size:14px;font-weight:650;cursor:pointer}
 .horizon-ui .mission-detail-dialog .briefing-aircraft-control select:focus-visible{outline:2px solid #f1cf82;outline-offset:-3px}
 @media(max-width:600px){.horizon-ui .mission-detail-dialog .race-preview-info #racePreviewTitle{margin-bottom:15px}.horizon-ui .mission-detail-dialog .briefing-setup{grid-template-columns:1fr 1.35fr;gap:8px;margin-top:15px}.horizon-ui .mission-detail-dialog .briefing-difficulty strong{font-size:21px}.horizon-ui .mission-detail-dialog .briefing-aircraft-control img{display:none}.horizon-ui .mission-detail-dialog .briefing-aircraft-control select{font-size:13px}}
+
+.horizon-ui .result-plane:not([hidden]){
+ display:flex;align-items:center;text-align:left;gap:14px;margin:14px auto 0;
+ background:linear-gradient(110deg,#275472,#173648);border:1px solid #82d6ff55;
+ border-radius:9px;overflow:hidden;padding-right:8px;color:white
+}
+.result-plane img{width:32%;height:88px;object-fit:cover}
+.result-plane small{display:block;color:#9be2ff;font:700 10px/1.3 system-ui;letter-spacing:1px}
+.result-plane strong{display:block;font-size:21px;margin:3px 0}
+.result-plane span{display:block;color:#d1e5ed;font-size:13px}
+.horizon-ui .result-achievement img{width:64px;height:64px}
+.horizon-ui .mission-result-card{max-height:92dvh;overflow-y:auto}
+@media(prefers-reduced-motion:no-preference){
+ .result-animate #resultAchievement{animation:result-rise .32s var(--badge-start) both}
+ .result-animate #resultAchievementImage{animation:badge-award .8s var(--badge-start) both}
+ .result-animate #resultPlane{animation:result-rise .46s var(--reward-start) both}
+ .result-animate #resultPlaneImage{animation:plane-arrival .6s var(--reward-start) both}
+}
+@keyframes badge-award{
+ 0%{transform:perspective(300px) rotateY(-100deg) scale(.3);opacity:0}
+ 48%{transform:perspective(300px) rotateY(12deg) scale(1.24);opacity:1;filter:drop-shadow(0 0 13px #ffcd60)}
+ 72%{transform:scale(.94)}
+ 100%{transform:scale(1);filter:drop-shadow(0 0 4px #ffcd6044)}
+}
+@keyframes plane-arrival{from{transform:translateX(-22%);opacity:0}}

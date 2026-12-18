@@ -82,7 +82,7 @@ test('touchdown refreshes a stale surface decision even before the sampling inte
   const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
   let refreshed=0,landings=0,crashes=0;const events=[];
   const noop=()=>{};
-  const context=vm.createContext({GROUND_CLEARANCE,stepFlight:state=>{if(!state.onGround)state.altitude-=.1;},input:()=>({}),resolveGroundContact,landingFailureReason,runwayTransition,runwayEvent:kind=>events.push(kind),
+  const context=vm.createContext({race:{},GROUND_CLEARANCE,stepFlight:state=>{if(!state.onGround)state.altitude-=.1;},input:()=>({}),resolveGroundContact,landingFailureReason,runwayTransition,runwayEvent:kind=>events.push(kind),
     landed:()=>landings++,crash:()=>crashes++,checkLandingSurface:()=>{refreshed++;vm.runInContext('surfaceFlat=true',context);},
     updateRace:noop,updateFlightFeedback:noop,updateCamera:noop,updateHUD:noop,requestAnimationFrame:noop,geographyGuide:null,weatherEffects:{},
     document:{body:{classList:{contains:()=>true}}}

@@ -23,7 +23,7 @@ test('all mission variants render their own objective, scoring and instructions 
       assert.ok(elements.get('missionPhoto').src.startsWith('/images/'));
       assert.ok(fs.existsSync(new URL('../src'+elements.get('missionPhoto').src,import.meta.url)));
       assert.match(elements.get('missionPhoto').alt,new RegExp(mission.title));
-      if(!mission.fixedRoute||mission.expedition)assert.ok(elements.get('missionPhotoSource').href.startsWith('https://commons.wikimedia.org/'));
+      if(!mission.fixedRoute||mission.expedition||mission.route.emergency)assert.ok(elements.get('missionPhotoSource').href.startsWith('https://commons.wikimedia.org/'));
       else assert.match(elements.get('missionPhotoSource').textContent,/AI/);
       assert.equal(elements.get('sidebar').dataset.gameMode,'missions');
       assert.equal(elements.get('briefingAircraft').value,'highWing');
@@ -64,21 +64,21 @@ test('career menu presents five chapters and one sequential next flight',()=>{
   try{
     initGameMenu(()=>{},()=>{},()=>{});
     const cards=elements.get('missionCards').innerHTML;
-    assert.equal((cards.match(/class="career-chapter-banner"/g)||[]).length,5);
+    assert.equal((cards.match(/data-lesson-group=/g)||[]).length,5);
     const shown=[...cards.matchAll(/data-mission="([^"]+)"/g)].map(match=>match[1]);
     assert.deepEqual(shown,DISPLAY_MISSIONS.map(mission=>mission.id));
     syncGameMenu({mission:getMission('first-takeoff'),step:3,place:getMission('first-takeoff').location});
     assert.equal(row('first-takeoff').closest().dataset.state,'unlocked');
     assert.equal(row('brno-landing').closest().dataset.state,'world-locked');
-    assert.match(elements.get('missionListGuidance').textContent,/První vzlet/);
-    assert.equal(elements.get('careerStageTitle').textContent,'První vzlet');
+    assert.equal(row('fuji').closest().hidden,true);
+    assert.equal(elements.get('racePreviewTitle').textContent,'První vzlet');
     assert.equal(elements.get('careerHeroTitle').textContent,'První křídla');
     assert.deepEqual(aircraftCards.map(card=>card.disabled),[false,true,true,true]);
     recordMissionCompletion('first-takeoff',storage);
     syncGameMenu({mission:getMission('brno-landing'),step:3,place:getMission('brno-landing').location});
     assert.equal(row('brno-landing').closest().dataset.state,'unlocked');
     assert.equal(row('first-takeoff').closest().dataset.state,'completed');
-    assert.match(elements.get('careerStageText').textContent,/dráhu|dosednutí/i);
+    assert.equal(elements.get('missionVista').dataset.image,'/images/brno-sunset.webp');
     assert.match(elements.get('missionMasteryChallenge').textContent,/mistrovství/);
     assert.equal(elements.get('missionCount').textContent,`1 / ${MISSIONS.length} splněno`);
     elements.get('gameMode').value='free';syncGameMenu({mission:getMission('brno-landing')});

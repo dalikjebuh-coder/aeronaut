@@ -1,0 +1,137 @@
+/* Title screen. Keep the aircraft and sun clear of the menu. */
+body:has(#sidebar[data-step="1"]):not(.flying) > header,
+#sidebar[data-step="1"] :is(.model-credits,.menu-status,#startButton){display:none}
+.horizon-ui #sidebar[data-step="1"]{
+  background:#0b1522;isolation:isolate;
+  --edge:max(3vw,env(safe-area-inset-right),18px);
+}
+#sidebar[data-step="1"]::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,#061321f2,#091628c2 19%,#0d1a3055 40%,transparent 60%),
+    url('/images/canyon-dusk.webp') right center/cover no-repeat;
+}
+.horizon-ui #sidebar[data-step="1"] .menu-content{margin:0;padding:0;max-width:none}
+.horizon-ui #sidebar[data-step="1"] .menu-footer{display:contents}
+#launchHome{
+  min-height:100dvh;display:flex;flex-direction:column;align-items:flex-start;
+  padding:clamp(44px,12dvh,160px) 0 32px max(7vw,env(safe-area-inset-left));
+}
+.launch-logo{width:clamp(228px,24vw,368px);height:auto;margin-left:-1.1vw;filter:drop-shadow(0 6px 15px #03122555)}
+.launch-paths{
+  display:grid;width:clamp(246px,25vw,380px);gap:clamp(8px,1.15dvh,13px);
+  margin-top:clamp(28px,6dvh,88px);
+}
+.launch-paths button{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;height:max(62px,2.64em);
+  padding:0 .82em;white-space:nowrap;letter-spacing:-.03em;
+  font:600 clamp(20px,min(2vw,3.5dvh),31px)/1.16 var(--font-game);
+  color:#fafcff;border:1px solid #e8f4ff40;border-radius:8px;
+  background:linear-gradient(112deg,#93b7d722,#23385222),#09192955;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  box-shadow:inset 0 1px #ffffff12,0 5px 16px #020e1e26;
+  text-shadow:0 2px 8px #020e1e99;
+}
+.launch-paths small{
+  display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font:500 clamp(12px,.86vw,14px)/1.3 'DM Sans',sans-serif;letter-spacing:0;
+  color:#f4ead7;max-height:var(--note-height,0);opacity:var(--note-opacity,0);
+}
+.launch-paths:not(:has(button:is(:hover,:focus-visible))) #launchNow,
+.launch-paths button:hover,
+.launch-paths:not(:has(button:hover)) button:focus-visible{
+  --note-height:1.35em;--note-opacity:1;
+  color:#ffdf9a;border-color:#ffd587;
+  background:linear-gradient(108deg,#ffc45636,#ffdb8d0d),#101d2c66;
+  box-shadow:inset 0 1px #fff3d830,0 0 20px #ffc25e12;
+}
+@media(prefers-reduced-motion:no-preference){
+  .launch-paths small{transition:max-height .16s ease,opacity .16s ease}
+  .launch-paths button{transition:color .18s,border-color .18s,box-shadow .18s,background-color .18s}
+}
+/* The canyon stays underneath both overlays, including during image loading. */
+@media (hover:hover) and (pointer:fine){
+  #launchHome::before,#launchHome::after{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:0;
+    background:linear-gradient(90deg,#061321d9,#0816289c 24%,transparent 55%),var(--scene) right center/cover no-repeat;
+  }
+  #launchHome::before{--scene:url('/images/launch-islands.webp')}
+  #launchHome::after{--scene:url('/images/launch-hangar.webp')}
+  #launchHome:has(#openFree:hover)::before,
+  #launchHome:not(:has(.launch-paths button:hover)):has(#openFree:focus-visible)::before,
+  #launchHome:has(#openHangar:hover)::after,
+  #launchHome:not(:has(.launch-paths button:hover)):has(#openHangar:focus-visible)::after{opacity:1}
+  @media (prefers-reduced-motion:no-preference){
+    #launchHome::before,#launchHome::after{transition:opacity .42s ease-in-out}
+  }
+}
+#launchMore{
+  position:absolute;right:var(--edge);top:max(4dvh,16px,env(safe-area-inset-top));width:48px;height:48px;
+  display:grid;place-items:center;background:#09172988;border:1px solid #fff6;color:white;border-radius:50%;padding:0;
+}
+#launchMore svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+#launchMore:hover,#launchMore:has(+ :popover-open){background:#0b192a}
+#launchOptions{
+  position:fixed;inset:max(4dvh,16px,env(safe-area-inset-top)) var(--edge) auto auto;
+  margin:56px 0 0;max-height:calc(90dvh - 65px);width:min(335px,89vw);padding:8px;
+  background:#0c1a29f7;color:white;border:1px solid #ffffff3d;border-radius:12px;box-shadow:0 12px 40px #0005;
+}
+#launchOptions button{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;padding:12px 14px;min-height:44px;background:none;border:0;color:white;font-size:16px}
+#launchOptions button:is(:hover,:focus-visible){background:#ffffff17;color:var(--accent)}
+#launchOptions small{color:var(--accent)}
+#creditsDialog{max-height:80dvh;overflow:auto}
+.credits-copy{font-size:15px;line-height:1.5;padding:12px 18px;overflow-wrap:anywhere}
+.credits-copy a{color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+  .launch-paths{animation:titleIn .45s ease-out}
+  @keyframes titleIn{from{transform:translateY(12px);opacity:0}}
+}
+@media(min-aspect-ratio:2/1){
+  #sidebar[data-step="1"]::before{background-position:right 29%}
+}
+@media(max-aspect-ratio:5/4){
+  #sidebar[data-step="1"]::before{
+    background:linear-gradient(0deg,#081424 0%,#091424a8 28%,transparent 55%,#05132222 74%,#08152699),
+      url('/images/canyon-dusk.webp') right top/auto min(100dvh,111vw) no-repeat;
+  }
+  #launchHome{padding-top:max(6dvh,env(safe-area-inset-top));justify-content:space-between;padding-bottom:max(9dvh,env(safe-area-inset-bottom))}
+  .launch-logo{width:min(42vw,310px);margin-left:-2vw}
+  .launch-paths{width:min(84vw,356px);gap:clamp(8px,1.4dvh,14px)}
+  .launch-paths button{font-size:clamp(20px,min(5.5vw,3.3dvh),25px)}
+}
+@media(max-aspect-ratio:4/5){
+  #sidebar[data-step="1"]::before{
+    background:linear-gradient(0deg,#081424 0%,transparent 35%,transparent 72%,#0a1a2e 100%) right 0 top 14dvh/100% min(107vw,54dvh) no-repeat,
+      url('/images/canyon-dusk.webp') right 0 top 14dvh/auto min(107vw,54dvh) no-repeat,linear-gradient(#0a1a2e,#081424);
+  }
+  #launchHome{padding-top:max(4dvh,env(safe-area-inset-top));padding-bottom:max(7dvh,env(safe-area-inset-bottom))}
+  .launch-logo{width:min(52vw,290px)}
+}
+@media(orientation:landscape) and (max-height:560px){
+  .horizon-ui:not(.flying) header{height:48px}
+  #launchHome{padding-block:7dvh 4dvh}
+  .launch-logo{width:min(28vw,51dvh)}
+  .launch-paths{margin-top:5dvh;gap:8px;width:clamp(215px,30vw,300px)}
+  .launch-paths button{font-size:clamp(18px,5dvh,23px);height:max(48px,2.6em)}
+}
+#sidebar #formError:not([hidden]){position:fixed;left:5vw;right:5vw;bottom:12px;background:#401e24;padding:12px;border-radius:6px;max-width:none;z-index:20;pointer-events:none}
+#sidebar .free-model{display:flex;align-items:center;gap:12px;font-size:15px}
+#freeAircraft{width:100%;min-width:0;background:#122634;color:white;min-height:44px;border:1px solid #aac3d14b;padding:8px;border-radius:6px;font-size:16px}
+#sidebar[data-step="2"] .hangar-view-switch{display:none}
+#sidebar[data-step="2"] #startButton{min-width:0}
+@media(max-width:760px){
+  #sidebar[data-game-mode="free"] #locationStepHint{display:none}
+  #sidebar[data-step="3"][data-game-mode="free"] #locationStep>.location-heading{margin-bottom:12px}
+  #sidebar[data-step="2"] .aircraft-rail-heading,#sidebar[data-step="2"] #pilotProgress,#sidebar[data-step="2"] .aircraft-choice small{display:none}
+  #sidebar[data-step="2"] .aircraft-choices{padding:0;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sidebar[data-step="2"] .aircraft-choice{display:flex;align-items:center;gap:6px;min-height:56px;padding:5px}
+  #sidebar[data-step="2"] .aircraft-choice img{width:36%;height:44px;object-fit:cover;margin:0}
+  #sidebar[data-step="2"] .aircraft-choice strong{font-size:13px;margin:0;white-space:normal}
+  #sidebar[data-step="2"] .hangar-layout{gap:12px;min-height:0}
+  #sidebar[data-step="2"] .menu-content{padding-top:84px}
+}
+@media(orientation:landscape) and (max-height:560px){
+  #sidebar[data-step="3"][data-game-mode="free"] .menu-content{padding-top:58px}
+  #sidebar[data-step="3"][data-game-mode="free"] .location-heading{display:none}
+  #sidebar[data-step="3"][data-game-mode="free"] .menu-footer{min-height:54px;padding:6px 14px}
+  #sidebar[data-step="3"][data-game-mode="free"] #startButton{min-height:42px;padding:6px 12px}
+}

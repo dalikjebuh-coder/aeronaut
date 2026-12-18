@@ -13,7 +13,7 @@ function memoryStorage(){
 
 test('badge collection is complete and does not award an unseen flight',()=>{
   const collection=achievementCollection(memoryStorage());
-  assert.equal(collection.total,13);
+  assert.equal(collection.total,15);
   assert.equal(collection.earned,0);
   assert.equal(new Set(collection.items.map(item=>item.id)).size,collection.total);
   for(const item of collection.items){
@@ -64,4 +64,15 @@ test('cloud turbulence is awarded after the pilot exits a real active burst',()=
   for(let index=0;index<5;index++)vm.runInContext('updateFlightFeedback()',context);
   assert.equal(achievementCollection(storage).items.find(item=>item.id==='cloud-turbulence').earned,true);
   assert.deepEqual(messages,['refresh','Nový odznak: Skrz turbulenci']);
+});
+
+test('first landing awards a badge and Citation unlock is announced only once',()=>{
+  const storage=memoryStorage();
+  const fly=id=>recordMissionResult(getMission(id),'highWing',9999,storage);
+  const badge=()=>achievementCollection(storage).items.find(item=>item.id==='first-landing').earned;
+  fly('first-takeoff');
+  assert.equal(badge(),false);
+  assert.deepEqual(fly('brno-landing').newAircraft,['lowWing']);
+  assert.equal(badge(),true);
+  assert.deepEqual(fly('brno-landing').newAircraft,[]);
 });

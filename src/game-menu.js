@@ -8,7 +8,7 @@ import {missionCaption} from './menu-copy.js';
 import {AIRCRAFT_LEVELS,MEDAL_NAMES,MEDAL_XP,missionProgress,medalTargets} from './mission-progression.js';
 import {createHangarShowcase} from './hangar-showcase.js';
 import {renderMissionMap} from './mission-map.js';
-import {CAREER_IDS,CHAPTERS,chapterFor,careerPosition,missionSituation,masteryChallenge} from './campaign.js';
+import {CAREER_IDS,CHAPTERS,chapterFor,careerPosition,masteryChallenge} from './campaign.js';
 let hangarShowcase;
 let previewRouteId='';
 const $=id=>document.getElementById(id);
@@ -20,12 +20,17 @@ const MISSION_PHOTOS={
   brno:{name:'Hrad Veveří',image:'/images/places/wiki-cs-26471.jpg',credit:'Dominik Matus',source:'https://commons.wikimedia.org/wiki/File:Hrad_Veve%C5%99%C3%AD_-_leteck%C3%BD_pohled_05_upraveny.jpg',license:'CC BY-SA 3.0',licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0'},
   ...Object.fromEntries(['first-takeoff','first-landing','airport-circuit','crosswind','short-runway','dusk-landing','repeat-circuit','emergency-landing'].map(id=>[id,{name:'Ilustrace letištního provozu',image:`/images/${id}-mission-v1.jpg`,credit:'Ilustrační obrázek vytvořený AI',source:'',license:'',licenseUrl:'',generated:true}]))
 };
-const AIRCRAFT={
+export const AIRCRAFT={
   highWing:{name:'Hornoplošník',category:'LEHKÝ VRTULOVÝ LETOUN',handling:'Klidná',advice:'Pro první let. Klidné reakce a pomalejší tempo.'},
   lowWing:{name:'Citation',category:'BUSINESS JET',handling:'Vyvážená',advice:'Dobrý začátek i pro časovku. Svižný, ale dobře čitelný stroj.'},
   airliner:{name:'Boeing 787',category:'DOPRAVNÍ LETOUN',handling:'Setrvačná',advice:'Pro trpělivé piloty. Zatáčky i změny rychlosti plánuj s předstihem.'},
   fighter:{name:'Super Hornet',category:'F/A-18E/F / STÍHACÍ LETOUN',handling:'Velmi obratná',advice:'Pro zkušenější piloty. Rychlé reakce a výrazné zrychlení.'}
 };
+// Preview and launch must agree, even when the saved free-flight plane is locked.
+export function careerAircraft(id,preferred,level){
+  if(id==='flight417')return 'airliner';
+  return id!=='first-takeoff'&&level>=AIRCRAFT_LEVELS[preferred]?preferred:'highWing';
+}
 export function syncGameMenu({running=false,busy=false,mode='google',hasToken=false,step=1,place=LOCATIONS[0],mission=getMission(),draft=null}={}){
   const progress=missionProgress(),race=$('gameMode').value==='missions';
   for(const button of document.querySelectorAll('[data-select]')){
@@ -37,18 +42,14 @@ export function syncGameMenu({running=false,busy=false,mode='google',hasToken=fa
   const model=$('aircraftModel').value,info=AIRCRAFT[model]||AIRCRAFT.lowWing;
   $('hangarName').textContent=info.name;$('hangarClass').textContent=info.category;
   $('hangarInfo').hidden=false;
-  hangarShowcase?.select(model,info.name);
+  if(step===2)hangarShowcase?.select(model,info.name);
   $('hangarSpeed').replaceChildren(document.createTextNode(`${Math.round(aircraftProfile(model).maxSpeed*3.6)} `),Object.assign(document.createElement('small'),{textContent:'km/h'}));
   $('hangarHandling').textContent=info.handling;$('hangarAdvice').textContent=info.advice;
   $('pilotProgress').textContent=`${progress.rank} · ${progress.careerCount} / ${progress.total} letů · ${progress.stars} ★`;
-  $('missionPilotProgress').textContent=`${progress.careerCount} / ${progress.total} bezpečně dokončeno`;
-  $('missionCareerNext').textContent=progress.nextRank?`Další hodnost: ${progress.nextRank}`:'Kariéra dokončena';
   $('missionListHeading').textContent=progress.rank;
   $('careerRankBadge').src=`/images/rank-${progress.careerLevel-1}.svg`;
-  $('careerRankBadge').alt=`Insignie hodnosti ${progress.rank}`;
-  const levelStart=progress.careerStartXp;
-  $('missionXpProgress').max=progress.nextCareerXp===null?1:progress.nextCareerXp-levelStart;
-  $('missionXpProgress').value=progress.nextCareerXp===null?1:progress.careerCount-levelStart;
+  const ratings={highWing:[1,3,5],lowWing:[3,4,4],airliner:[4,1,2],fighter:[5,5,1]}[model];
+  ['speedRating','turnRating','controlRating'].forEach((id,i)=>$(id).value=ratings[i]);
   $('sidebar').dataset.gameMode=race?'missions':'free';
   const type=objectiveType(mission.route),scored=usesScore(mission.route);
   const best=readMissionRecord(missionRecordKey(mission,model,$('timeOfDay').value,$('weather').value,mode),scored);
@@ -58,40 +59,39 @@ export function syncGameMenu({running=false,busy=false,mode='google',hasToken=fa
   $('missionPersonalBest').hidden=best===null;
   $('missionObjectiveBrief').textContent=missionBrief(mission.route)+(mission.recommended?' Doporučený stroj: '+mission.recommended+'.':'');
   $('menuMapStatus').textContent=mode==='demo'?'OFFLINE TRÉNINK / SYNTETICKÁ KRAJINA':hasToken?'SVĚT / REÁLNÉ 3D MAPY':'SVĚT / PŘIPOJENÍ MAP';
-  $('setupStep').hidden=step!==1;$('gameTypeStep').hidden=step!==2;$('locationStep').hidden=step!==3;
+  $('setupStep').hidden=step!==2;$('launchHome').hidden=step!==1;$('locationStep').hidden=step!==3;
   $('sidebar').dataset.step=String(step);
   $('sidebar').style.setProperty('--destination-image',`url("${place.image||'/images/weather-haze-v1.jpg'}")`);
-  for(const [id,number] of [['stepSetup',1],['stepGameType',2],['stepLocation',3]]){$(id).setAttribute('aria-current',step===number?'step':'false');$(id).disabled=busy||running;}
   $('locationBack').hidden=step===1||running;$('locationBack').disabled=busy;
-  $('destinationStepLabel').textContent=race?'Mise':'Lokalita';
-  $('freeAtmosphere').hidden=race;$('missionConditionsNote').hidden=!race;$('missionCards').hidden=!race;
+  $('freeAircraft').value=model;$('freeAircraft').disabled=running||busy;
+  $('freeAtmosphere').hidden=race;$('missionCards').hidden=!race;
   $('missionBrowser').hidden=!race;
   $('freeFlightSetup').hidden=race;
-  $('missionModeCount').textContent=`Mise · ${progress.careerCount} / ${progress.total}`;
+
   $('missionCount').textContent=`${progress.completed.size} / ${MISSIONS.length} splněno`;
   const nextLesson=progress.nextMissionId&&getMission(progress.nextMissionId);
-  $('missionListGuidance').textContent=nextLesson?`DALŠÍ LET · ${nextLesson.title}`:'Kariéra dokončena. Můžeš zlepšovat hvězdy a rekordy.';
-  const activeChapter=chapterFor(progress.nextMissionId||CAREER_IDS.at(-1));
-  $('careerHero').style.setProperty('--career-image',`url("${activeChapter.image}")`);
-  $('careerHeroTitle').textContent=activeChapter.title;
-  $('careerHeroText').textContent=`${activeChapter.ids.filter(id=>progress.completed.has(id)).length} / ${activeChapter.ids.length} letů kapitoly`;
-  $('careerHeroIndex').textContent=`KAPITOLA ${CHAPTERS.indexOf(activeChapter)+1} / ${CHAPTERS.length}`;
-  $('careerHeroAward').textContent=`DALŠÍ ODZNAK · ${activeChapter.award}`;
-  const nextPhoto=nextLesson&&(MISSION_PHOTOS[nextLesson.id]||nextLesson.location);
-  $('careerStage').style.setProperty('--career-image',`url("${nextPhoto?.image||activeChapter.image}")`);
-  $('careerStageNumber').textContent=nextLesson?`DALŠÍ LET · ${String(careerPosition(nextLesson.id)+1).padStart(2,'0')} / ${progress.total} · ${activeChapter.title}`:'FlyAtlas · KARIÉRA DOKONČENA';
-  $('careerStageTitle').textContent=nextLesson?.title||'Šéfpilot FlyAtlasu';
-  $('careerStageText').textContent=nextLesson?missionSituation(nextLesson.id):'Všechny kapitoly dokončeny. Můžeš se vrátit k oblíbeným letům.';
-  const followingId=nextLesson&&CAREER_IDS.slice(careerPosition(nextLesson.id)+1).find(id=>!progress.completed.has(id));
-  const following=followingId&&getMission(followingId);
-  $('careerStageNextLabel').textContent=nextLesson?'PO DOKONČENÍ':'ZÍSKÁNO';
-  $('careerStageNext').textContent=following?.title||'Šéfpilot FlyAtlasu';
-  $('careerStageMeta').textContent=following?`${following.location.name} · ${following.route.activity||OBJECTIVE_NAMES[objectiveType(following.route)]}`:nextLesson?'Poslední kariérní let':`${progress.stars} / ${progress.maxStars} hvězd`;
-  $('careerStageBriefing').hidden=!nextLesson;
-  for(const button of document.querySelectorAll('[data-chapter]')){
-    const chapter=CHAPTERS[Number(button.dataset.chapter)],done=chapter.ids.filter(id=>progress.completed.has(id)).length;
-    button.dataset.state=done===chapter.ids.length?'completed':chapter===activeChapter?'active':'locked';
-    button.querySelector('small').textContent=`${done}/${chapter.ids.length}`;
+  const chapter=chapterFor(mission.id)||CHAPTERS[0],index=CHAPTERS.indexOf(chapter);
+  $('careerHeroTitle').textContent=chapter.title;
+  $('careerHeroIndex').textContent=`Kapitola ${index+1} / ${CHAPTERS.length}`;
+  $('prevChapter').disabled=busy||index===0;
+  $('nextChapter').disabled=busy||index===CHAPTERS.length-1;
+  $('missionCards').dataset.chapter=String(index);
+  for(const group of document.querySelectorAll('[data-lesson-group]'))group.hidden=Number(group.dataset.lessonGroup)!==index;
+  $('missionPlace').textContent=[mission.location.name,mission.location.country].filter(Boolean).join(' · ');
+  if(race&&step===3&&!running)showVista(chapter.image);
+  if(step===1&&!running){
+    const offline=mode==='demo',first=nextLesson?.id==='first-takeoff';
+    $('launchNow').querySelector('span').textContent=offline?'Letět offline':first?'Začít kariéru':nextLesson?'Pokračovat':'Vybrat misi';
+    const note=offline?'Tréninková krajina':nextLesson?
+      `${String(careerPosition(nextLesson.id)+1).padStart(2,'0')} / ${progress.total} · ${nextLesson.title.split(' · ')[0]}`:
+      `Kariéra dokončena · ${progress.total} / ${progress.total}`;
+    $('careerNote').textContent=note;
+    $('freeNote').textContent=offline?'Zvol si stroj a počasí':'Celý svět bez omezení';
+    $('hangarNote').textContent=`${Object.keys(AIRCRAFT).length} letadla pro volný let`;
+    $('launchDetails').hidden=offline||!nextLesson;
+    $('launchDetails').textContent=nextLesson?`Plán letu · ${nextLesson.title}`:'Plán letu';
+    $('missionModeCount').textContent=`${progress.careerCount} / ${progress.total}`;
+    for(const id of ['launchNow','launchDetails','openFree','openCareer','openHangar'])$(id).disabled=busy;
   }
   const level=mission.level||'easy',diameters=mission.route.gates.map(gate=>2*(gate.radius??mission.route.radius));
   $('missionDifficultyHint').textContent='Sleduj žluté brány v pořadí. Plynulý průlet je rychlejší.';
@@ -110,7 +110,7 @@ export function syncGameMenu({running=false,busy=false,mode='google',hasToken=fa
   $('briefingAircraft').value=model;
   $('briefingAircraftImage').src=`/images/aircraft-${model}-thumb-v1.jpg`;
   for(const option of document.querySelectorAll('#briefingAircraft option')){
-    const required=AIRCRAFT_LEVELS[option.value],locked=progress.level<required;
+    const required=AIRCRAFT_LEVELS[option.value],locked=progress.level<required&&!(mission.route.emergency&&option.value==='airliner'&&progress.unlocked.has(mission.id));
     option.disabled=locked;
     option.textContent=AIRCRAFT[option.value].name+(locked?` · odemkne se na úrovni ${required}`:'');
   }
@@ -131,7 +131,7 @@ export function syncGameMenu({running=false,busy=false,mode='google',hasToken=fa
   if(previewRouteId!==routePreviewKey){renderRoute(mission);previewRouteId=routePreviewKey;}
   $('horizonMissionDescription').textContent=missionCaption(mission);
   $('horizonMissionConditions').textContent=`${TIME_NAMES[mission.time]} · ${WEATHER_NAMES[mission.weather]}${mission.route.gustStrength?' · Silný nárazový vítr':''}`;
-  $('horizonMissionLength').textContent=$('raceRouteLength').textContent;
+  $('routeDistance').textContent=$('horizonMissionLength').textContent=$('raceRouteLength').textContent;
   const targets=medalTargets(mission,model),earned=progress.medals.get(mission.id);
   const unlocked=progress.unlocked.has(mission.id);
   $('missionDetails').dataset.state=unlocked?earned?'completed':'ready':'locked';
@@ -157,16 +157,19 @@ export function syncGameMenu({running=false,busy=false,mode='google',hasToken=fa
   if(race&&step===3&&!running){
     const startLabel=earned?earned==='gold'?'Letět znovu':'Zlepšit medaili':'Spustit misi';
     $('startButton').querySelector('span').textContent=unlocked?startLabel:'Přejít na další let';
-    $('missionBriefingStart').textContent=startLabel;
+    $('missionBriefingStart').textContent=unlocked?startLabel:'Zobrazit další let';
     $('missionBriefingStart').disabled=$('startButton').disabled;
     $('missionBriefingActions').hidden=!unlocked;
+    $('briefingAircraft').disabled=busy||!unlocked||!!mission.route.emergency;
+    $('routeButton').disabled=busy;
   }else if($('missionDetails').open)$('missionDetails').close();
   for(const button of document.querySelectorAll('[data-mission]')){
     const id=button.dataset.mission,unlocked=progress.unlocked.has(id),completed=progress.completed.has(id);
-    const status=completed?`${starLabel(starsForMedal(progress.medals.get(id)))} · ${MEDAL_NAMES[progress.medals.get(id)]}`:unlocked?'DALŠÍ LET':'ZAMČENO';
+    const status=completed?`${starLabel(starsForMedal(progress.medals.get(id)))} · ${MEDAL_NAMES[progress.medals.get(id)]}`:unlocked?(id===progress.nextMissionId?'DALŠÍ LET':'PŘIPRAVENO'):'ZAMČENO';
     button.disabled=busy||running;
     button.setAttribute('aria-pressed',String(button.dataset.mission===mission.id));
-    button.setAttribute('aria-label',`${getMission(id).title}. ${unlocked?status:'Zamčeno. '+status}`);
+    button.setAttribute('aria-label',`${getMission(id).title}. ${status}`);
+    button.closest('.mission-option').hidden=!chapter.ids.includes(id);
     button.closest('.mission-option').dataset.state=completed?'completed':unlocked?'unlocked':'world-locked';
     button.querySelector('.mission-card-status').textContent=status;
   }
@@ -175,7 +178,7 @@ export function syncGameMenu({running=false,busy=false,mode='google',hasToken=fa
   $('summaryPlace').textContent=mode==='demo'?'Offline trénink':place.name;$('summaryPlace').title=place.name;
   $('summaryTime').textContent=TIME_NAMES[$('timeOfDay').value];
   $('summaryWeather').textContent=WEATHER_NAMES[$('weather').value];
-  $('locationHeading').textContent=race?'FlyAtlas':mode==='demo'?'Offline trénink':'Kam poletíš?';
+  $('locationHeading').textContent=race?'FlyAtlas':mode==='demo'?'Offline trénink':'Volný let';
   $('locationStepHint').textContent=race?'Pilotní kariéra · bezpečný dolet odemyká další misi.':mode==='demo'?'Trénink bez připojení k mapám.':'Vyber místo na globusu a nastav podmínky letu.';
   for(const button of document.querySelectorAll('[data-location]')){
     button.disabled=busy||running||mode==='demo'||race;
@@ -188,6 +191,22 @@ export function syncGameMenu({running=false,busy=false,mode='google',hasToken=fa
   $('menuEnd').hidden=!running;
   $('startButton').setAttribute('aria-busy',String(busy));
 }
+function showVista(src){
+  const vista=$('missionVista');
+  if(vista.dataset.image===src)return;
+  vista.dataset.image=src;
+  if(typeof Image==='undefined')return;
+  const image=new Image();
+  image.alt='';
+  image.onload=()=>{
+    if(vista.dataset.image!==src)return;
+    const previous=vista.lastElementChild;
+    vista.replaceChildren(...(previous?[previous]:[]),image);
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      image.animate([{opacity:0},{opacity:1}],{duration:340,easing:'ease-out'});
+  };
+  image.src=src;
+}
 export function initGameMenu(onChange,onLocation,onMission){
   hangarShowcase=createHangarShowcase({stage:$('hangarStage'),image:$('hangarPhoto'),previous:$('hangarPreviousPhoto'),empty:$('hangarEmpty'),status:$('hangarStatus')});
   for(const button of document.querySelectorAll('[data-hangar-view]'))button.addEventListener('click',()=>{
@@ -195,14 +214,16 @@ export function initGameMenu(onChange,onLocation,onMission){
     for(const option of document.querySelectorAll('[data-hangar-view]'))option.setAttribute('aria-pressed',String(option.dataset.hangarView===hangarShowcase.view));
   });
   $('locationCards').innerHTML=LOCATIONS.map((place,index)=>`<article class="location-option"><button class="location-card" data-location="${place.id}" aria-pressed="false"><img src="${place.image}" alt="" loading="lazy" decoding="async"><span class="location-number">0${index+1}</span><div><small>${place.country}</small><strong>${place.name}</strong><p>${place.description}</p></div><i aria-hidden="true">✓</i></button><small class="location-credit">Foto: <a href="${place.source}" target="_blank" rel="noreferrer">${place.credit}</a> · <a href="${place.licenseUrl}" target="_blank" rel="noreferrer">${place.license}</a></small></article>`).join('');
-  $('careerChapters').innerHTML=CHAPTERS.map((chapter,index)=>`<button type="button" data-chapter="${index}" aria-label="Kapitola ${index+1}: ${chapter.title}"><span>0${index+1}</span><strong>${chapter.title}</strong><small>0/${chapter.ids.length}</small></button>`).join('');
-  $('missionCards').innerHTML=CHAPTERS.map((chapter,index)=>`<section class="mission-city-group career-chapter-group" aria-label="Kapitola ${index+1}: ${chapter.title}"><div class="career-chapter-banner" style="--chapter-image:url('${chapter.image}')"><span>KAPITOLA 0${index+1}</span><h3>${chapter.title}</h3><small>${chapter.award}</small></div>${chapter.ids.map(id=>{const mission=getMission(id),photo=MISSION_PHOTOS[id]||mission.location;return `<article class="mission-option"><button class="mission-card" data-mission="${mission.id}" aria-pressed="false"><img src="${photo.image}" alt="" loading="lazy" decoding="async"><span class="mission-sequence" aria-hidden="true">${String(careerPosition(id)+1).padStart(2,'0')}</span><div><strong>${mission.title}</strong><small class="mission-type">${mission.route.activity||OBJECTIVE_NAMES[objectiveType(mission.route)]} · ${mission.location.name}</small><span class="mission-card-status"></span></div><i aria-hidden="true">✓</i><span class="mission-card-lock" aria-hidden="true">⌁</span></button></article>`}).join('')}</section>`).join('');
-  for(const button of document.querySelectorAll('[data-chapter]'))button.addEventListener('click',()=>{
-    const first=document.querySelector(`[data-mission="${CHAPTERS[Number(button.dataset.chapter)].ids[0]}"]`);
-    first?.scrollIntoView({block:'nearest',behavior:'smooth'});
+  $('missionCards').innerHTML=CHAPTERS.map((chapter,index)=>`<div data-lesson-group="${index}">${chapter.ids.map(id=>{
+    const mission=getMission(id);
+    return `<article class="mission-option"><button class="lesson" data-mission="${id}" aria-pressed="false">
+      <span>${String(careerPosition(id)+1).padStart(2,'0')}</span><strong>${mission.title.split(' · ')[0]}</strong><small class="mission-card-status"></small>
+    </button></article>`;
+  }).join('')}</div>`).join('');
+  for(const [id,delta] of [['prevChapter',-1],['nextChapter',1]])$(id).addEventListener('click',()=>{
+    const chapter=CHAPTERS[Number($('missionCards').dataset.chapter)+delta];
+    if(chapter)onMission(chapter.ids[0]);
   });
-  $('careerMapButton').addEventListener('click',()=>$('careerMapDialog').showModal());
-  $('careerStageBriefing').addEventListener('click',()=>{const next=missionProgress().nextMissionId;if(next)onMission(next,{showBriefing:true});});
   $('careerJournalButton').addEventListener('click',()=>renderCareerJournal());
   const photoSources=new Map([...LOCATIONS,...MISSIONS.map(m=>m.location)].map(place=>[place.source,place]));
   for(const place of photoSources.values()){
@@ -212,11 +233,10 @@ export function initGameMenu(onChange,onLocation,onMission){
     row.append(source,' · ',license);$('menuPhotoCredits').append(row);
   }
   for(const button of document.querySelectorAll('[data-mission]')){
-    button.setAttribute('aria-haspopup','dialog');
     button.addEventListener('click',()=>{
       if(button.disabled)return;
       button.focus({preventScroll:true});
-      onMission(button.dataset.mission,{showBriefing:true});
+      onMission(button.dataset.mission);
     });
     button.addEventListener('keydown',event=>{
       if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)||button.disabled)return;event.preventDefault();
@@ -238,12 +258,12 @@ function renderCareerJournal(){
   const progress=missionProgress(),model=$('aircraftModel').value;
   $('careerJournalRank').textContent=`${progress.rank} · ${progress.careerCount} / ${progress.total} letů`;
   $('careerJournalBadges').innerHTML=CHAPTERS.map((chapter,index)=>{
-    const earned=chapter.ids.every(id=>progress.completed.has(id));
+    const earned=progress.chapters[index].earned;
     return `<div class="career-badge" data-earned="${earned}"><img src="/images/rank-${index+1}.svg" alt=""><strong>${chapter.award}</strong><small>Kapitola ${index+1} · ${earned?'získáno':'čeká'}</small></div>`;
   }).join('');
   $('careerJournalFlights').innerHTML=CAREER_IDS.map((id,index)=>{
     const mission=getPlayableMission(id,model),medal=progress.medals.get(id),scored=usesScore(mission.route);
-    const best=readMissionRecord(missionRecordKey(mission,model,mission.time,mission.weather,'google'),scored);
+    const best=readMissionRecord(missionRecordKey(mission,mission.route.emergency?'airliner':model,mission.time,mission.weather,'google'),scored);
     return `<li><span>${String(index+1).padStart(2,'0')} · ${mission.title}</span><strong>${medal?starLabel(starsForMedal(medal)):'—'}</strong><small>${best===null?'Bez rekordu':scored?`${best} / 100 bodů`:formatRaceTime(best)}</small></li>`;
   }).join('');
   $('careerJournal').showModal();

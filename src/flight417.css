@@ -1,0 +1,13 @@
+#rescue417:not([hidden]){position:fixed;inset:0;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;padding-top:clamp(62px,14vh,155px);text-align:center;z-index:6;color:#fff}
+#rescue417>div{background:#071521e8;border-top:2px solid #ffc967;border-radius:4px;padding:10px 18px;max-width:min(76vw,640px)}
+#rescue417 small{display:block;color:#ffda90;font:700 10px/1.5 system-ui;letter-spacing:2px}
+#rescue417 strong{font:650 clamp(13px,1.7vw,21px)/1.35 system-ui}
+#rescue417[data-phase=intro]{align-items:center;padding:0;background:#02070c}
+#rescue417[data-phase=intro]>div{background:none;border:none;animation:radioIn .65s ease-out}
+#rescue417[data-phase=intro] small{margin-bottom:14px}
+#rescue417[data-phase=dive]{box-shadow:inset 0 0 9vw #ff201b99}
+#rescue417[data-phase=dive]>div{background:#a21c17;border-color:#ffcfc5}
+body.flight-paused #rescue417:not([hidden]){display:none}
+@keyframes radioIn{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:no-preference){#rescue417[data-phase=dive]{animation:terrainPulse .65s ease-in-out infinite alternate}}
+@keyframes terrainPulse{to{box-shadow:inset 0 0 3vw #ff201b44}}

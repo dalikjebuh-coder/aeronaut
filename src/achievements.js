@@ -6,7 +6,9 @@ const ENGINE_OUT_KEY='aeronaut.achievement.v1.engine-out';
 const hasMedal=(progress,id,level='bronze')=>({bronze:1,silver:2,gold:3}[progress.medals.get(id)]||0)>=({bronze:1,silver:2,gold:3}[level]||1);
 
 const FLIGHT_BADGES=Object.freeze([
+  {id:'guardian',title:'Guardian of the Skies',hint:'Zachraň 186 lidí na palubě letu 417.',image:'/images/badge-guardian.svg',earned:progress=>progress.completed.has('flight417')},
   {id:'first-flight',title:'První vzlet',hint:'Dokonči úvodní výcvikový let.',image:'/images/badge-first-flight.svg',earned:progress=>progress.completed.has('first-takeoff')},
+  {id:'first-landing',title:'První přistání',hint:'Přistaň v Brně v druhé výcvikové misi.',image:'/images/badge-first-landing.svg',earned:progress=>progress.completed.has('brno-landing')},
   {id:'first-gold',title:'Zlatá ruka',hint:'Získej první zlatou medaili.',image:'/images/badge-first-gold.svg',earned:progress=>[...progress.medals.values()].includes('gold')},
   {id:'night-flight',title:'Noční navigátor',hint:'Dokonči noční let nad Paříží.',image:'/images/badge-night-flight.svg',earned:progress=>progress.completed.has('paris')},
   {id:'crosswind',title:'Proti větru',hint:'Bezpečně dokonči přílet na Madeiru v bočním větru.',image:'/images/badge-crosswind.svg',earned:progress=>progress.completed.has('madeira')},
@@ -20,7 +22,7 @@ function storeFor(storage){if(storage!==undefined)return storage;try{return glob
 
 export function achievementCollection(storage){
   const store=storeFor(storage),progress=missionProgress(store);
-  const chapters=CHAPTERS.map((chapter,index)=>({id:`chapter-${index+1}`,group:'career',title:chapter.award,hint:`Dokonči kapitolu ${index+1}: ${chapter.title}.`,image:`/images/rank-${index+1}.svg`,earned:chapter.ids.every(id=>progress.completed.has(id))}));
+  const chapters=CHAPTERS.map((chapter,index)=>({id:`chapter-${index+1}`,group:'career',title:chapter.award,hint:`Dokonči kapitolu ${index+1}: ${chapter.title}.`,image:`/images/rank-${index+1}.svg`,earned:progress.chapters[index].earned}));
   const flights=FLIGHT_BADGES.map(badge=>({id:badge.id,group:'flight',title:badge.title,hint:badge.hint,image:badge.image,earned:badge.earned(progress,store)}));
   const items=[...chapters,...flights],earned=items.filter(item=>item.earned).length;
   return{items,earned,total:items.length,remaining:items.length-earned};

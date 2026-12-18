@@ -5,7 +5,7 @@ import {TASK_MISSIONS,objectiveType,usesScore,missionBrief,discoveryMessage} fro
 import {routeSurfacePoints,resolveRouteSurface} from '../src/mission-difficulty.js';
 import {BrnoRace,gateFrame} from '../src/brno-race.js';
 import {landingResult,lowFlightValid,discoveryCone,inDiscoveryArea} from '../src/mission-objectives.js';
-import {RAD,EARTH,resolveGroundContact,aircraftProfile} from '../src/flight.js';
+import {initialFlight,stepFlight,offsetMeters,clamp,RAD,EARTH,resolveGroundContact,aircraftProfile} from '../src/flight.js';
 
 const levels=['easy','normal','hard'];
 const prepared=(id,level)=>{const mission=getMission(id,level),route=resolveRouteSurface(mission.route,routeSurfacePoints(mission.route).map(()=>277));return{mission,route};};
@@ -125,4 +125,27 @@ test('every low flight variant completes in order with a stable score after fini
     assert.equal(race.status,'finished');assert.equal(race.score,100);
     race.update({...point(route,4,0,elapsed+1),altitude:900},undefined);assert.equal(race.score,100);
   }
+});
+
+test('Hladké přistání requires steering and allows a gentle high-wing touchdown on a flat test surface',()=>{
+  const {mission,route}=prepared('brno-landing','easy');
+  const start=missionStart({...mission,route});
+  function fly(steer){
+    const state=initialFlight({...start,model:'highWing'}),race=new BrnoRace(route);
+    let target=0;
+    while(state.elapsed<160&&!state.onGround){
+      const gate=route.gates[target];
+      const {x,y}=offsetMeters(gate.lat,gate.lon,state);
+      // Lead turns by about two seconds and limit bank to 23 degrees.
+      if(Math.hypot(x,y)<90&&target<route.gates.length-1)target++;
+      const roll=steer?clamp((Math.atan2(x,y)-state.heading)*3,-.55,.55):0;
+      const pitch=state.distance>900&&state.pitch>-.061?-1:0;
+      stepFlight(state,{roll,pitch,throttleTarget:state.distance>3000?.36:.58},1/60);
+      assert.notEqual(resolveGroundContact(state,277,true),'crash');
+      race.update(state,277);
+    }
+    return race;
+  }
+  assert.equal(fly(true).status,'finished');
+  assert.equal(fly(false).next,2,'straight flight must miss the third gate');
 });

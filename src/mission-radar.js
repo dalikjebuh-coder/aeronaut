@@ -34,6 +34,7 @@ export function missionRadarState(race,state){
     const cone=discoveryCone(race.route,target),above=state.altitude-cone.surface;
     altitudeCue=above>cone.height?'Klesej do žlutého kužele':above<cone.minHeight?'Stoupej nad památku':'Proleť žlutým kuželem';
   }
+  if(race.rescue)altitudeCue=({dive:'Přitáhni!',recover:'Udrž 300 m nebo více',tower:'Drž výšku',engine:'Koriguj doleva',final:'Kurz 298°'})[race.rescue.phase];
   if(race.status==='rollout')altitudeCue='S · uber výkon a zastav na dráze';
   return{range,cx,cy,radius,scale,project,gates,target,angle,turn,altitudeCue,complete,failed,next:race.next,total:gates.length,heading:state.heading};
 }

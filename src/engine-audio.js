@@ -104,12 +104,18 @@ export function createEngineAudio(){
     }catch(error){console.warn(`Zvuk ${kind} se nepodařilo načíst:`,error);}
   }
 
-  function initialize(){
+  function initializeContext(){
     if(context)return;
     const AudioContext=window.AudioContext||window.webkitAudioContext;
     if(!AudioContext)return;
     context=new AudioContext();
     master=context.createGain();master.gain.value=0;master.connect(context.destination);
+  }
+  let loadingStarted=false;
+  function initialize(){
+    initializeContext();
+    if(!context||loadingStarted)return;
+    loadingStarted=true;
     for(const [kind,url] of Object.entries(recordings))loadRecording(kind,url);
   }
 
@@ -124,18 +130,28 @@ export function createEngineAudio(){
     }
   }
 
-  function tone(frequency,delay=0,duration=.13,volume=.16){
-    if(!context||!enabled||!flying||context.state!=='running')return;
+  function tone(frequency,delay=0,duration=.13,volume=.16,ui=false){
+    if(!context||!enabled||(!ui&&!flying)||context.state!=='running')return;
     const oscillator=context.createOscillator(),gain=context.createGain(),start=context.currentTime+delay;
     oscillator.type='sine';oscillator.frequency.value=frequency;
     gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(volume,start+.012);
     gain.gain.exponentialRampToValueAtTime(.001,start+duration);
-    oscillator.connect(gain);gain.connect(master);
+    oscillator.connect(gain);gain.connect(ui?context.destination:master);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
     oscillator.start(start);oscillator.stop(start+duration+.02);
   }
 
   return {
+    select(confirm){
+      if(!enabled)return;
+      initializeContext();
+      const play=()=>tone(confirm?660:440,0,.09,.028,true);
+      if(context?.state==='suspended')context.resume().then(play).catch(()=>{});
+      else play();
+    },
+    celebrate(stars){
+      [523,659,784].slice(0,stars).forEach((note,i)=>tone(note,.28+i*.15,.27,.05,true));
+    },
     unlock(){initialize();if(context?.state==='suspended')context.resume().then(startRadio).catch(()=>{});},
     play(){stopExplosion();flying=true;update();},
     pause(){flying=false;stopRunwaySounds();update();},
@@ -151,6 +167,17 @@ export function createEngineAudio(){
     tireSqueal,
     radio:{play:playRadio,stop:stopRadio},
     explosion,
+    terrainAlarm(){tone(820,0,.24,.21);tone(610,.18,.24,.19);},
+    applause(){
+      if(!enabled||!context||!flying)return;
+      const rate=context.sampleRate,buffer=context.createBuffer(1,rate*4,rate),data=buffer.getChannelData(0);
+      for(let i=0;i<420;i++){
+        const start=Math.floor(Math.random()*rate*3.8),amp=.12*Math.sin(Math.PI*start/data.length);
+        for(let j=0;j<rate*.08;j++)data[start+j]+=amp*(Math.random()*2-1)*Math.exp(-j/(rate*.013));
+      }
+      const source=context.createBufferSource();source.buffer=buffer;source.connect(master);
+      runwaySounds.add(source);source.onended=()=>runwaySounds.delete(source);source.start();
+    },
     stallWarning(){tone(330,0,.18,.2);},
     toggle(){enabled=!enabled;if(!enabled){stopRunwaySounds();stopExplosion();stopRadio();radioStatic?.cancel();}update();return enabled;},
     get enabled(){return enabled;}

@@ -7,15 +7,15 @@ import {MISSIONS,getMission} from '../src/missions.js';
 function storage(){const values=new Map();return{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),key:index=>[...values.keys()][index]??null,get length(){return values.size;}};}
 
 test('FlyAtlas has each active mission exactly once, and a safe finish opens the next flight',()=>{
-  assert.equal(CAREER_IDS.length,28);assert.equal(new Set(CAREER_IDS).size,28);
+  assert.equal(CAREER_IDS.length,29);assert.equal(new Set(CAREER_IDS).size,29);
   assert.deepEqual(new Set(CAREER_IDS),new Set(MISSIONS.map(mission=>mission.id)));
-  assert.deepEqual(CHAPTERS.map(chapter=>chapter.ids.length),[5,6,6,6,5]);
+  assert.deepEqual(CHAPTERS.map(chapter=>chapter.ids.length),[5,6,6,7,5]);
   const store=storage();assert.deepEqual([...missionProgress(store).unlocked],['first-takeoff']);
   assert.equal(recordMissionCompletion('prague',store),false);
   for(const id of CAREER_IDS){assert.equal(isMissionUnlocked(id,store),true,id);recordMissionCompletion(id,store);}
   const progress=missionProgress(store);
-  assert.equal(progress.careerCount,28);assert.equal(progress.rank,'Šéfpilot');
-  assert.equal(progress.nextMissionId,undefined);assert.equal(progress.unlocked.size,28);
+  assert.equal(progress.careerCount,29);assert.equal(progress.rank,'Šéfpilot');
+  assert.equal(progress.nextMissionId,undefined);assert.equal(progress.unlocked.size,29);
 });
 
 test('old medals and records migrate by reading their existing keys without rewriting them',()=>{
@@ -61,7 +61,7 @@ test('rank depends on safe mission count, so eight flights cannot award Captain'
   const store=storage();
   for(const id of CAREER_IDS.slice(0,8))recordMissionCompletion(id,store);
   assert.equal(missionProgress(store).rank,'Pilot');
-  for(const id of CAREER_IDS.slice(8,23))recordMissionCompletion(id,store);
+  for(const id of CAREER_IDS.slice(8,24))recordMissionCompletion(id,store);
   assert.equal(missionProgress(store).rank,'Kapitán');
 });
 
@@ -72,4 +72,15 @@ test('the fifth successful flight earns a chapter badge and reveals the next cha
   assert.equal(reward.rank,'Pilot');assert.equal(reward.nextMissionId,CAREER_IDS[5]);
   assert.deepEqual(reward.newMissions,[CAREER_IDS[5]]);
   assert.equal(recordMissionResult(mission,'highWing',9999,store).chapterComplete,false);
+});
+
+test('existing captains keep their chapter badge and next route without a free rescue medal',()=>{
+  const store=storage();
+  for(const id of CAREER_IDS.slice(0,24).filter(id=>id!=='flight417'))store.setItem('aeronaut.mission-completed.v1.'+id,'1');
+  const progress=missionProgress(store);
+  assert.equal(progress.rank,'Kapitán');
+  assert.ok(progress.chapters[3].earned);
+  assert.ok(progress.unlocked.has('matterhorn'));
+  assert.equal(progress.nextMissionId,'flight417');
+  assert.ok(!progress.medals.has('flight417'));
 });

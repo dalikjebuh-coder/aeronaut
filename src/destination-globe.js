@@ -1,7 +1,7 @@
 import {EARTH,RAD,clamp,validCoordinates} from './flight.js';
 
 const WORLD_HEIGHT=EARTH*3;
-const WORLD_DIAMETER_TO_VIEW_HEIGHT=1.51;
+const WORLD_DIAMETER_TO_VIEW_HEIGHT=.95;
 const MIN_HEIGHT=120000;
 const MAX_HEIGHT=EARTH*6;
 const DEFAULT_CENTER={lat:30,lon:14};
@@ -139,7 +139,7 @@ export function createDestinationGlobe({C,root,missions,onMission,onPoint}){
     if(!scene||!view.clientWidth||!view.clientHeight)return;
     widget.resize();
     const aspect=view.clientWidth/view.clientHeight;
-    // Fill the width on narrow screens and crop the poles on wider screens.
+    // Keep the full globe inside the stage at the default zoom.
     const diameterRatio=Math.min(aspect,WORLD_DIAMETER_TO_VIEW_HEIGHT);
     scene.camera.frustum.fov=2*Math.atan(Math.tan(Math.asin(EARTH/(EARTH+WORLD_HEIGHT)))/diameterRatio*Math.max(aspect,1));
     scene.camera.setView({
@@ -157,19 +157,35 @@ export function createDestinationGlobe({C,root,missions,onMission,onPoint}){
   }
 
   function zoom(factor){
+    cancelPan();
     closeGroup();
     height=clamp(height*factor,MIN_HEIGHT,MAX_HEIGHT);
     updateCamera();
   }
 
+  let panFrame=0;
+  function cancelPan(){
+    if(panFrame)cancelAnimationFrame(panFrame);
+    panFrame=0;
+  }
   function centerOn(point){
     closeGroup();
-    center={lat:clamp(point.lat,-88,88),lon:point.lon};
-    height=WORLD_HEIGHT;
-    updateCamera();
+    cancelPan();
+    const from=center,fromHeight=height,lat=clamp(point.lat,-88,88),delta=wrapLongitude(point.lon-from.lon);
+    const animate=viewKey&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const start=performance.now();
+    function pan(now){
+      const t=animate?1-(1-clamp((now-start)/460,0,1))**3:1;
+      center={lat:from.lat+(lat-from.lat)*t,lon:wrapLongitude(from.lon+delta*t)};
+      height=fromHeight+(WORLD_HEIGHT-fromHeight)*t;
+      updateCamera();
+      panFrame=t<1?requestAnimationFrame(pan):0;
+    }
+    pan(start);
   }
 
   function rotate(dx,dy){
+    cancelPan();
     closeGroup();
     const scale=2*height*Math.tan(scene.camera.frustum.fovy/2)/(Math.max(1,view.clientHeight)*EARTH*RAD);
     center.lon=wrapLongitude(center.lon-dx*scale/Math.max(.3,Math.cos(center.lat*RAD)));
@@ -281,6 +297,7 @@ export function createDestinationGlobe({C,root,missions,onMission,onPoint}){
     host=next.host;
     root.hidden=!host;
     if(!host){
+      cancelPan();
       if(widget)widget.useDefaultRenderLoop=false;
       viewKey='';
       return;
@@ -306,7 +323,7 @@ export function createDestinationGlobe({C,root,missions,onMission,onPoint}){
     const key=mission?mission.id:`${place.lat}/${place.lon}`;
     if(key!==viewKey){
       const target=mission?.location||place;
-      if(!viewKey||!next.keepView&&!projected(C.Cartesian3.fromDegrees(target.lon,target.lat))){
+      if(!viewKey||!next.keepView){
         centerOn(target);
       }
       viewKey=key;

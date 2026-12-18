@@ -56,6 +56,7 @@ export function createRaceView(viewer,race,getAircraft){
     source.entities.add({position:center,label:{text:'ZASTAV PŘED ČÁROU · S uber výkon',font:'600 15px sans-serif',fillColor:C.Color.ORANGE,outlineColor:C.Color.BLACK,outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE}});
   }
   route.gates.forEach((gate,index)=>{
+    if(gate.hidden)return;
     const center=centers[index],enu=C.Transforms.eastNorthUpToFixedFrame(center),{right}=gateFrame(index,route),points=[];
     const project=(east,north,up=0)=>C.Matrix4.multiplyByPoint(enu,new C.Cartesian3(east,north,up),new C.Cartesian3());
     const discovery=route.objective?.type==='sightseeing',landing=['landing','touch-and-go'].includes(gate.kind);

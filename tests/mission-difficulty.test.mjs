@@ -126,3 +126,22 @@ test('Hudson Express follows a forgiving Midtown corridor above sampled building
   }
   assert.equal(race.status,'finished');
 });
+
+test('a tall building beside a Hudson Express gate spreads the climb and descent over the neighboring legs',()=>{
+  for(const model of ['highWing','airliner']){
+    const route=getPlayableMission('nyc',model).route;
+    const samples=routeSurfacePoints(route).map((_,index)=>index===8?320:30);
+    const {gates}=resolveRouteSurface(route,samples);
+    assert.equal(gates[2].altitude,320+route.gates[2].clearance);
+    gates.forEach((gate,index)=>{
+      const authoredAltitude=gate.surface+route.gates[index].clearance;
+      assert.ok(gate.altitude>=authoredAltitude);
+      assert.deepEqual([gate.lat,gate.lon],[route.gates[index].lat,route.gates[index].lon]);
+      if(index===0)return;
+      const previous=gates[index-1],leg=offsetMeters(gate.lat,gate.lon,previous);
+      assert.ok(Math.abs(gate.altitude-previous.altitude)<=Math.hypot(leg.x,leg.y)*.15+1e-8);
+    });
+    assert.ok(gates[1].altitude>gates[0].altitude);
+    assert.ok(gates[3].altitude>gates[4].altitude);
+  }
+});

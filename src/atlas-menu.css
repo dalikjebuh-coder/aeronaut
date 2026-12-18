@@ -1,0 +1,260 @@
+/* Preflight screens share the title screen's amber focus and edge spacing. */
+body:has(#sidebar:is([data-step="2"],[data-step="3"])):not(.flying) > header{
+ height:64px;padding:0 4vw;background:linear-gradient(#04101ee0,transparent);border:0;backdrop-filter:none
+}
+body:not(.flying) header .header-middle{display:none}
+body:not(.flying) header .brand-logo img{width:128px;height:auto}
+body:not(.flying) header .quiet{font-size:14px}
+.horizon-ui #sidebar:is([data-step="2"],[data-step="3"]){
+ --pad:4vw;--top:72px;--bottom:88px;--glass:linear-gradient(110deg,#102235eb,#13273e91);
+ isolation:isolate;background:#081423;overflow:auto
+}
+#sidebar[data-step]:not([data-step="1"]) .menu-content{
+ padding:var(--top) var(--pad) var(--bottom);height:auto;max-width:none;overflow:visible;margin:0
+}
+#sidebar[data-step]:not([data-step="1"]) .menu-footer{
+ position:fixed;inset:auto 0 0;display:flex;align-items:center;justify-content:space-between;
+ padding:12px var(--pad) max(14px,env(safe-area-inset-bottom));min-height:0;
+ background:linear-gradient(transparent,#05101ee8);backdrop-filter:none;border:none;gap:8px
+}
+#sidebar[data-step]:not([data-step="1"]) :is(#flightSummary,.menu-status,.model-credits,.location-heading){display:none}
+#sidebar[data-step]:not([data-step="1"]) .menu-footer #startButton{
+ display:flex;align-items:center;justify-content:center;position:static;width:auto;min-width:190px;
+ min-height:50px;padding:10px 24px;font-size:18px;border-radius:6px;margin:0 0 0 auto
+}
+#sidebar .menu-footer #locationBack:not([hidden]),#sidebar #careerJournalButton,#sidebar #routeButton{
+ display:inline-flex;align-items:center;justify-content:center;color:white;background:#0916289e;
+ font-size:15px;font-weight:600;min-height:43px;padding:10px 16px;border:1px solid #ffffff36;border-radius:6px
+}
+#sidebar :is(#routeButton,#careerJournalButton,#locationBack):hover{background:#324052}
+#sidebar[data-step="3"] #locationStep,#sidebar #setupStep{position:static;inset:auto;display:block;height:auto;min-height:0}
+#sidebar [hidden]{display:none!important}
+#sidebar #missionBrowser,#sidebar #setupStep .hangar-layout{
+ display:grid;grid-template-columns:clamp(310px,32vw,460px) minmax(0,1fr);
+ gap:5vw;align-items:center;min-height:calc(100dvh - var(--top) - var(--bottom));height:auto;
+ background:none;padding:0;overflow:visible
+}
+#missionVista,#sidebar #hangarStage{position:fixed;inset:0;z-index:-1;pointer-events:none}
+#missionVista img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#missionVista:after,#sidebar #hangarStage:after{
+ content:"";position:absolute;inset:0;z-index:5;
+ background:linear-gradient(90deg,#051121f7,#071528b3 27%,transparent 68%),linear-gradient(0deg,#020d1b 1%,#061323bd 25%,transparent 67%)
+}
+#chapters .pilot-line{display:flex;gap:10px;align-items:center;color:#e5e9f1;font-size:14px}
+#chapters #careerRankBadge{width:36px;height:36px}
+#chapters #missionCount{margin-left:auto;font-size:14px;color:#d6dfea}
+#chapters #careerHero{display:flex;align-items:center;gap:10px;padding:0;margin:18px 0;background:none;min-height:0;border:0}
+#chapters #careerHero>div{order:-1;flex:1}
+#chapters #careerHeroIndex,#missionPanel #missionPlace,#sidebar .hangar-ident #hangarClass{
+ font:700 12px/1.35 var(--font-game);letter-spacing:.16em;color:var(--accent);text-transform:uppercase
+}
+#chapters #careerHeroTitle{font:700 clamp(23px,2.1vw,32px)/1.1 var(--font-game);margin:4px 0;color:white}
+#careerHero button{border:1px solid #ffffff44;background:#0b1c2a99;border-radius:50%;width:40px;height:40px;font:26px/1 Arial;color:white;padding:0}
+#careerHero button:hover:enabled{color:var(--accent);border-color:currentColor}
+#sidebar #missionCards{display:block;overflow:visible;padding:0;margin:0;height:auto;max-height:none;outline:none}
+#missionCards [data-lesson-group]{display:grid;gap:7px}
+#sidebar #missionCards .mission-option{margin:0;padding:0;background:none;border:0}
+#sidebar #missionCards .lesson,#sidebar #setupStep .aircraft-choice{
+ display:flex;align-items:center;width:100%;padding:0 15px;gap:13px;
+ min-height:clamp(48px,7.3dvh,74px);background:var(--glass);color:white;
+ border-radius:7px;border:1px solid #d5e7ff26;text-align:left;transition:background .18s,border-color .18s
+}
+#sidebar #missionCards .lesson:hover,#sidebar #setupStep .aircraft-choice:hover{border-color:#ffefc990;background:#213751df}
+#sidebar #missionCards .lesson[aria-pressed=true],#sidebar #setupStep .aircraft-choice[aria-pressed=true]{
+ border-color:var(--accent);box-shadow:inset 3px 0 var(--accent);background:linear-gradient(105deg,#624f32e8,#182333da)
+}
+.lesson>span{color:#c3cdd8;font:600 14px var(--font-game)}
+#missionCards .lesson strong{font:600 clamp(15px,1.3vw,20px)/1.13 var(--font-game)}
+#missionCards .lesson small{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.06em;color:#c2ceda;white-space:nowrap}
+#missionCards .lesson[aria-pressed=true] :is(span,small),#missionCards [data-state=completed] small{color:var(--accent)}
+#sidebar #careerJournalButton{margin-top:10px;border:none;background:none;padding-left:0;color:#d8e1eb}
+#sidebar #missionPanel{align-self:end;padding:26px 0 10px;text-shadow:0 2px 14px #000;max-width:740px;justify-self:end;width:100%}
+#sidebar #racePreview{display:block;background:none;padding:0;border:0}
+#missionPanel #racePreviewTitle,#sidebar #hangarName{
+ font:700 clamp(36px,4.2vw,72px)/1.03 var(--font-game);letter-spacing:-.045em;margin:8px 0 12px;color:white;text-wrap:balance
+}
+#missionPanel #missionTaskSummary{font-size:clamp(16px,1.4vw,21px);line-height:1.42;color:#f5f7fb;margin:0;max-width:54ch}
+.flight-meta{display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap;margin:15px 0;font-size:15px;font-weight:600}
+#missionPanel #missionDifficultyStars{color:var(--accent);letter-spacing:2px}
+#missionPanel #missionNextGuidance{margin:10px 0;color:#ffdc95;font-size:15px}
+.preflight{display:flex;gap:12px;align-items:center;border-top:1px solid #ffffff38;padding-top:16px}
+#missionPanel .briefing-aircraft{display:block;min-width:0;flex:1;max-width:320px;margin:0}
+.preflight .briefing-aircraft>span:first-child{display:none}
+#missionPanel .briefing-aircraft-control{display:flex;align-items:center;border:1px solid #ffffff40;background:#091628b8;border-radius:6px;overflow:hidden;height:48px}
+#missionPanel .briefing-aircraft-control img{width:72px;height:100%;object-fit:cover}
+#missionPanel #briefingAircraft{padding:0 6px;min-width:0;width:100%;border:none;font-size:15px;color:white;background:#0c1a2c;height:100%}
+#sidebar #routeButton{height:48px}
+#missionDetails #missionMore>summary{display:none}
+#missionDetails .mission-briefing-actions{display:flex;justify-content:flex-end}
+#sidebar #missionCards .mission-option[data-state=world-locked] .mission-card-status{
+ display:block;width:11px;height:10px;border:1.5px solid #bdc8d9;border-radius:2px;position:relative;font-size:0;flex:none
+}
+#missionCards [data-state=world-locked] small:before{content:"";position:absolute;bottom:100%;left:1px;width:5px;height:6px;border:1.5px solid #bdc8d9;border-bottom:none;border-radius:6px 6px 0 0}
+#missionCards [data-state=world-locked] button[aria-pressed=false] strong{color:#c1cada}
+/* Fleet */
+#sidebar #setupStep :is(.aircraft-rail,.hangar-showroom,.hangar-details,#hangarInfo){
+ display:block;position:static;background:none;backdrop-filter:none;box-shadow:none;padding:0;min-height:0;border:none;overflow:visible;height:auto
+}
+#sidebar #setupStep :is(.aircraft-rail-note,.aircraft-rail-heading p,.aircraft-number,.hangar-bay,.hangar-render-note,.hangar-view-switch,.aircraft-stats div+div,#pilotProgress){display:none}
+#sidebar #setupStep .aircraft-rail-heading{display:block;padding:0;border:none;margin-bottom:24px}
+#sidebar #aircraftListHeading{font:700 clamp(32px,4vw,54px)/1.1 var(--font-game);letter-spacing:-.04em;margin:4px 0}
+#sidebar #setupStep .aircraft-choices{display:grid;grid-template-columns:1fr;padding:0;gap:10px}
+#sidebar #setupStep .aircraft-choice{display:grid;grid-template-columns:32% 1fr;grid-template-rows:1fr 1fr;gap:3px 14px;padding:6px;height:clamp(72px,10dvh,106px)}
+#sidebar #setupStep .aircraft-choice img{grid-row:1/3;grid-column:1;margin:0;width:100%;height:100%;min-height:0;object-fit:cover;border-radius:4px}
+#sidebar #setupStep .aircraft-choice :is(strong,small){grid-column:2;grid-row:auto;margin:0;font:600 clamp(17px,1.5vw,24px)/1.1 var(--font-game);align-self:end}
+#sidebar #setupStep .aircraft-choice small{align-self:start;font-size:11px;color:#c4cdd9;letter-spacing:.08em}
+#sidebar #hangarStage{width:100%;height:100%;max-height:none;min-height:0;aspect-ratio:auto;border:none;border-radius:0;background:#101926}
+#sidebar #hangarStage[data-view=photo] .hangar-plane{width:100%;height:100%;object-fit:cover;left:15%;mask-image:linear-gradient(90deg,transparent,#000 22%)}
+#sidebar #setupStep .hangar-showroom{align-self:end;padding-bottom:12px;text-shadow:0 2px 9px #000}
+#sidebar #setupStep .hangar-ident{position:static;display:block;padding:0;background:none}
+#sidebar #hangarInfo .aircraft-stats{display:block;float:left;margin-right:20px}
+#sidebar #hangarInfo #hangarAdvice{font-size:16px;line-height:1.4;color:white}
+#sidebar #hangarStatus{position:absolute;clip-path:inset(50%);height:1px;width:1px;padding:0}
+.fleet-rating{display:flex;clear:both;gap:5%;padding-top:22px}
+.fleet-rating label{flex:1;font-size:14px;font-weight:600}
+.fleet-rating meter{display:block;width:100%;margin-top:5px;height:12px}
+.fleet-rating meter::-webkit-meter-bar{background:#ffffff33;border:none}
+.fleet-rating meter::-webkit-meter-optimum-value{background:var(--accent)}
+/* World */
+.horizon-ui #sidebar[data-step="3"][data-game-mode=free]{
+ background:radial-gradient(circle,#acdcff66 .7px,transparent 1px) 0 0/157px 129px,
+ radial-gradient(circle,#a2d0ff44 .6px,transparent 1px) 0 0/73px 87px,
+ radial-gradient(ellipse at 68% 39%,#1d4055,#081525 54%,#050e1d)
+}
+#sidebar #freeFlightSetup{
+ display:grid;grid-template-columns:minmax(320px,34%) minmax(0,1fr);
+ grid-template-rows:auto auto 1fr auto;gap:12px 3vw;align-items:start;min-height:calc(100dvh - var(--top) - var(--bottom))
+}
+#sidebar #freeFlightSetup .free-destination-panel,#sidebar #freeFlightSetup #freeAtmosphere{display:contents}
+#sidebar #freeFlightSetup #locationSearch{margin:0;grid-column:1;grid-row:1}
+#sidebar #freeFlightSetup #locationSearch label{font:700 clamp(22px,2.1vw,32px)/1.2 var(--font-game);letter-spacing:-.035em;color:white}
+#sidebar #freeFlightSetup .free-section-title{grid-column:1;grid-row:2;margin:5px 0 0}
+#sidebar #freeFlightSetup .free-destination-grid{grid-column:1;grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#sidebar #freeFlightSetup .location-card{height:clamp(66px,calc((100dvh - 460px)/3),146px);min-height:0}
+#sidebar #freeFlightSetup .location-card strong{font-size:17px}
+#sidebar #freeFlightSetup .location-card>div{bottom:8px;left:10px}
+#sidebar #freeFlightSetup .location-option:last-child{grid-column:1/-1}
+#sidebar #freeGlobeHost{grid-column:2;grid-row:1/4;align-self:stretch;margin:0;position:relative;min-height:320px}
+#sidebar #freeGlobeHost #destinationGlobe{position:absolute;inset:0;display:flex;flex-direction:column;background:none;border:none;margin:0}
+#sidebar #destinationGlobe .globe-stage{flex:1;background:none;height:auto;min-height:0}
+#sidebar #destinationGlobe .globe-bar{background:none;border:none;padding:6px 0}
+#sidebar #destinationGlobe .globe-heading,#flightConditionsHeading{display:none}
+#sidebar #freeFlightSetup .free-flight-sidebar{
+ grid-column:1/-1;grid-row:4;display:grid;grid-template-columns:1fr 1.65fr 2.1fr;
+ gap:2vw;align-items:stretch;border-top:1px solid #b1c8e04a;padding-top:14px
+}
+#sidebar #freeFlightSetup .free-model{order:-1;display:grid;grid-template-rows:auto 1fr;gap:8px;font-size:14px;font-weight:600;color:#d4e2eb;min-width:0;margin:0}
+#sidebar #freeAircraft{width:100%;min-width:0;height:100%;font-size:15px}
+#sidebar .flight-condition-group{margin:0;min-width:0}
+#sidebar .flight-weather-options{grid-template-columns:repeat(5,minmax(0,1fr))}
+#sidebar .flight-condition-group button{grid-column:auto;min-height:0;height:clamp(56px,8.5dvh,94px);font-size:clamp(12px,1vw,16px);padding-inline:1px}
+#sidebar #freeFlightSetup #selectedLocationPanel{grid-column:1/-1}
+#sidebar #freeFlightSetup:has(#selectedLocationPanel:not([hidden])){display:block}
+#sidebar #freeFlightSetup:has(#selectedLocationPanel:not([hidden])) .free-destination-panel{display:none}
+.horizon-ui #missionResult{background:linear-gradient(90deg,#051323ba,#07101c33)}
+.horizon-ui #missionResult .mission-result-card,.horizon-ui #pauseOverlay:not(.crashed) #flightMenu,#missionDetails{
+ background:linear-gradient(135deg,#102338ed,#081422df);backdrop-filter:blur(18px);border:1px solid #dfeeff38;border-radius:14px;box-shadow:0 24px 70px #0005
+}
+#missionResult #resultTitle{font:700 clamp(30px,4vw,54px)/1.08 var(--font-game);letter-spacing:-.045em}
+@media(prefers-reduced-motion:no-preference){
+ #sidebar :is(#missionBrowser,#setupStep,#freeFlightSetup),#missionResult .mission-result-card{animation:atlas-in .34s ease-out}
+ @keyframes atlas-in{from{opacity:0}to{opacity:1}}
+}
+@media(max-width:940px),(max-height:610px){
+ .horizon-ui #sidebar:is([data-step="2"],[data-step="3"]){--top:56px;--bottom:70px;--pad:3vw}
+ body:has(#sidebar:is([data-step="2"],[data-step="3"])):not(.flying)>header{height:52px;padding:0 3vw}
+ body:not(.flying) header .brand-logo img{width:100px}
+ #sidebar #missionBrowser,#sidebar #setupStep .hangar-layout{gap:3vw;grid-template-columns:34% minmax(0,1fr)}
+ #sidebar #missionCards .lesson{padding:0 9px;gap:8px;min-height:44px}
+ #missionCards .lesson strong{font-size:14px}
+ #sidebar #missionCards .mission-option:not([data-state=world-locked]) small{font-size:9px}
+ #chapters #careerHero{margin:8px 0}
+ #chapters #careerHeroTitle{font-size:20px}
+ #sidebar #missionPanel{padding:0}
+ #sidebar #routeButton,#missionPanel #briefingAircraft{font-size:13px;padding:5px}
+ .preflight{gap:7px;padding-top:10px}
+ #missionPanel .briefing-aircraft-control img{width:42px}
+ .flight-meta{margin:10px 0;font-size:13px;gap:6px 12px}
+ #sidebar #freeFlightSetup .free-flight-sidebar{gap:10px;grid-template-columns:1.9fr 2.4fr}
+ #sidebar #freeFlightSetup .free-model{grid-column:1/-1;display:flex;align-items:center}
+ #sidebar #freeAircraft{width:auto;height:40px}
+ #sidebar[data-step]:not([data-step="1"]) .menu-footer #startButton{min-height:44px;font-size:16px;min-width:0;padding:8px 14px}
+}
+@media(max-width:720px){
+ body:not(.flying) header .header-actions button.quiet{font-size:11px;padding:5px;border:none;white-space:nowrap}
+ body:not(.flying) header kbd{display:none}
+ body:not(.flying) header .brand-logo img{width:82px}
+ #sidebar #missionBrowser,#sidebar #setupStep .hangar-layout{grid-template-columns:100%;gap:16px;align-content:space-between}
+ #missionVista img{object-position:70% 50%}
+ #missionVista:after{background:linear-gradient(180deg,#0613214d,#06132122 33%,#061321ed 72%)}
+ #chapters .pilot-line{font-size:12px}
+ #chapters #careerRankBadge{width:26px;height:26px}
+ #chapters #careerHero{margin:4px 0 10px}
+ #chapters{position:relative;text-shadow:0 2px 6px #000}
+ #chapters #missionCount{margin:0;font-size:12px}
+ #sidebar #careerJournalButton{position:absolute;right:0;top:-8px;margin:0;padding:0;font-size:12px}
+ #missionCards [data-lesson-group]{gap:5px}
+ #sidebar #missionCards .lesson{min-height:clamp(42px,5.7dvh,54px);padding:0 12px}
+ #missionPanel #racePreviewTitle{font-size:30px}
+ #missionPanel #missionTaskSummary{font-size:15px}
+ #sidebar #missionPanel{padding-top:10px}
+ #sidebar .menu-footer{background:#071421f2!important}
+ #sidebar #setupStep .aircraft-choices{grid-template-columns:repeat(2,1fr);gap:6px}
+ #sidebar #setupStep .aircraft-choice{display:flex;gap:6px;min-height:0;height:56px}
+ #sidebar #setupStep .aircraft-choice img{width:30%}
+ #sidebar #setupStep .aircraft-choice small{display:none}
+ #sidebar #setupStep .aircraft-choice strong{align-self:center;font-size:13px}
+ #sidebar #setupStep .aircraft-rail-heading{margin-bottom:10px}
+ #sidebar #hangarStage[data-view=photo] .hangar-plane{left:0;object-fit:contain;mask-image:linear-gradient(0deg,transparent 30%,#000 42% 59%,transparent 70%)}
+ #sidebar #hangarStage:after{background:linear-gradient(#041122b5,transparent 48%,#05111fe8 75%)}
+ #sidebar #setupStep .hangar-showroom{margin-top:42vw}
+ .fleet-rating label{font-size:12px}
+ #sidebar #freeFlightSetup{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+ #sidebar #freeFlightSetup #freeGlobeHost{min-height:clamp(225px,32dvh,350px)}
+ #sidebar #freeFlightSetup .free-destination-grid{display:flex;overflow:auto;padding:2px;scrollbar-width:thin}
+ #sidebar #freeFlightSetup .location-option{flex:0 0 126px}
+ #sidebar #freeFlightSetup .location-card strong{font-size:14px}
+ #sidebar #freeFlightSetup .free-flight-sidebar{order:1;grid-template-columns:100%;padding-top:8px}
+ #sidebar #freeFlightSetup .location-search-row input{min-width:0}
+ #sidebar #freeFlightSetup #locationSearch label{font-size:21px}
+ #sidebar .flight-condition-group h3{margin:0 0 4px;font-size:13px}
+ #sidebar .flight-condition-group button{font-size:12px;height:54px}
+ #sidebar .flight-weather-options{gap:4px}
+ #sidebar #globeHint{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #sidebar #chapters{max-height:calc(100dvh - 126px);overflow:auto;scrollbar-width:thin}
+ #chapters .pilot-line{display:none}
+ #chapters #careerHero{position:sticky;top:0;z-index:2;background:#091628ef;margin:0 0 4px}
+ #sidebar #missionCards .lesson{min-height:38px}
+ #missionCards [data-lesson-group]{gap:3px}
+ #missionPanel #racePreviewTitle,#sidebar #hangarName{font-size:27px;margin:4px 0}
+ #missionPanel #missionTaskSummary,#missionPanel #missionNextGuidance{font-size:13px}
+ #sidebar #setupStep .aircraft-choice{min-height:0;height:48px}
+ #sidebar #setupStep .aircraft-rail-heading{display:none}
+ #sidebar #setupStep .aircraft-choice strong{font-size:14px}
+ #sidebar #setupStep .aircraft-choice small{font-size:9px}
+ #sidebar #freeGlobeHost{min-height:255px}
+ #sidebar #freeFlightSetup{grid-template-columns:36% 1fr}
+ #sidebar #freeFlightSetup .location-search-row input{min-width:0}
+}
+#sidebar #missionCards .mission-option{width:auto}
+#sidebar[data-step="3"][data-game-mode="free"] #flightSummary{display:none!important}
+#sidebar #missionPanel .briefing-aircraft>span:first-child{position:absolute;display:block;clip-path:inset(50%);width:1px;height:1px}
+#sidebar #missionPanel .flight-meta #missionDifficultyStars:before{content:"Obtížnost ";font:500 13px 'DM Sans',sans-serif;letter-spacing:0;color:#e5e9f1}
+#sidebar #missionPanel .flight-meta{row-gap:4px}
+#sidebar #missionPanel .preflight{margin-bottom:6px}
+#sidebar #freeFlightSetup .location-search-row input{min-width:0}
+#sidebar #missionPanel .briefing-aircraft-control:focus-within{outline:2px solid var(--accent)}
+@media(max-width:720px){
+ #sidebar #freeFlightSetup .location-option .location-card{height:68px!important;min-height:0;max-height:68px;aspect-ratio:auto}
+ #sidebar #freeFlightSetup .location-option{height:68px}
+ #sidebar #freeFlightSetup .location-card small{margin:0}
+ #sidebar #freeFlightSetup #freeGlobeHost{min-height:clamp(204px,30dvh,350px)}
+ #sidebar #destinationGlobe .globe-bar{flex-direction:row;align-items:center;gap:8px;flex-wrap:nowrap}
+ #sidebar #globeHint{flex:1}
+ #sidebar #missionPanel .flight-meta #missionDifficultyStars:before{font-size:11px}
+ #sidebar #hangarStage[data-view=photo] .hangar-plane{object-fit:cover;height:42%;top:29%;mask-image:linear-gradient(transparent,#000 20% 79%,transparent)}
+ #sidebar #setupStep .aircraft-choice{flex-direction:row}
+ #sidebar #setupStep .aircraft-choice img{height:34px}
+}

@@ -1,4 +1,6 @@
 import {missionRecordKey,readMissionRecord,starsForMedal} from './mission-performance.js';
+import {createMissionRadio} from './mission-radio.js';
+import {beginRescue,advanceRescue} from './flight417.js';
 import {RAD,EARTH,GROUND_CLEARANCE,clamp,initialFlight,stepFlight,resolveGroundContact,landingFailureReason,offsetMeters,AIRCRAFT_PROFILES,aircraftProfile,selectFlightAircraft} from './flight.js?v=flight-performance';
 import {createDemo,createAircraft,DEMO_ORIGIN,demoHeight} from './world.js?v=flight-performance';
 import {createCityLabels} from './city-labels.js';
@@ -8,11 +10,11 @@ import {captureScenePhoto,photoFilename} from './photo-export.js';
 import {BrnoRace,formatRaceTime} from './brno-race.js';
 import {createRaceView} from './race-view.js';
 import {missionRadarState,cardinalDirection,drawMissionRadar,radarDistance} from './mission-radar.js';
-import {initGameMenu,syncGameMenu,DISPLAY_MISSIONS} from './game-menu.js?v=free-flight-aircraft-20261211';
+import {initGameMenu,syncGameMenu,DISPLAY_MISSIONS,careerAircraft,AIRCRAFT} from './game-menu.js?v=atlas-2';
 import {LOCATIONS,selectedPlace} from './locations.js';
 import {MISSIONS,getMission,getPlayableMission,missionStart} from './missions.js';
 import {createDestinationGlobe} from './destination-globe.js';
-import {isMissionUnlocked,isAircraftUnlocked,recordMissionResult,MEDAL_NAMES,missionProgress} from './mission-progression.js';
+import {localRescuePreview,isMissionUnlocked,isAircraftUnlocked,recordMissionResult,MEDAL_NAMES,missionProgress} from './mission-progression.js';
 import {routeSurfacePoints,resolveRouteSurface,underpassSurface} from './mission-difficulty.js';
 import {createLocationSearch} from './location-search.js';
 import {objectiveType,usesScore,missionBrief,landingApproachMessage,discoveryMessage} from './task-missions.js';
@@ -21,7 +23,7 @@ import {FLIGHT_CAMERA_MODES,flightCameraPose,crashCameraPose} from './flight-cam
 import {hasPilotCockpit,pilotCameraFov} from './pilot-cockpit.js?v=hornet-cockpit-20261209';
 import {landingSurfaceFlat} from './landing-surface.js';
 import {createCrashEffect} from './crash-effect.js';
-import {createGeographyGuide} from './geography-guide.js?v=anchored-pause-20261211';
+import {createGeographyGuide} from './geography-guide.js?v=flight-menu-20261209';
 import {achievementCollection,createAchievementGallery,recordCloudTurbulence,recordEngineOutCompletion} from './achievements.js';
 import {createWeatherEffects,cloudVolumeShader} from './weather-effects.js?v=horizon-cockpit-20261209';
 import {installFlightUiLayout} from './flight-ui-layout.js';
@@ -30,7 +32,11 @@ import {createLoadingScreen} from './loading-screen.js';
 const $=id=>document.getElementById(id);
 const C=window.Cesium;
 const engineAudio=createEngineAudio();
-const missionRadio=engineAudio.radio;
+const rescueRadio=createMissionRadio({enabled:()=>engineAudio.enabled,transmission:engineAudio.radioTransmission});
+const missionRadio={
+  play:()=>engineAudio.radio.play(),
+  stop(){engineAudio.radio.stop();rescueRadio.stop();}
+};
 const turbulence=createTurbulence();
 const runwayFeedback=createRunwayFeedback();
 let turbulenceFeedback={intensity:0,active:false};
@@ -80,7 +86,7 @@ let inspectHeading=0,inspectElevation=.3,inspectDistance=110;
 let flightOrbit=null;
 const photo={active:false,clean:false,roll:0,savedFov:0,savedLabels:false,saving:false,drag:null,session:0,url:null};
 let startup={...DEMO_ORIGIN,altitude:600,heading:0};
-const loadingScreen=createLoadingScreen($('loading'),{initialMinimumMs:5000,reducedMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches});
+const loadingScreen=createLoadingScreen($('loading'),{initialMinimumMs:350,reducedMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches});
 const loading=(text,progress)=>text
   ?loadingScreen.show(text,{description:mode==='google'?'Načítání online 3D map může chvíli trvat.':'Vytváření tréninkové krajiny',...progress})
   :loadingScreen.complete();
@@ -148,16 +154,31 @@ function applyTimeOfDay(place=running?state:selection()){
   viewer.scene.requestRender();
 }
 function selection(){return mode==='demo'?{...DEMO_ORIGIN,name:'Tréninková krajina'}:isRace()?{...missionStart(currentMission())}:selectedPlace(locationKey,customLocation);}
+function rescueDisplay(phase,message){
+  const panel=$('rescue417');
+  panel.hidden=!phase;
+  if(!phase)return;
+  if(panel.dataset.phase!==phase)panel.dataset.phase=phase;
+  const label=panel.querySelector('strong');
+  if(label.textContent!==message)label.textContent=message;
+}
 function resetRace(){
   turbulence.reset();turbulenceFeedback={intensity:0,active:false};
   cloudTurbulenceSeen=false;
   runwayFeedback.reset();
-  race.reset();race.update(state);
+  race.reset();
+  rescueDisplay(null);
+  if(isRace()&&race.route.emergency){
+    missionRadio.stop();rescueRadio.unlock();$('notice').hidden=true;
+    beginRescue(race,state);
+    rescueDisplay('intro','17:42  ·  Teroristé unesli let 417.');
+  }
+  race.update(state);
   raceBestKey=missionRecordKey(currentMission(),state.model,$('timeOfDay').value,$('weather').value,mode);
   raceBest=readMissionRecord(raceBestKey,usesScore(race.route));
 }
 function updateLandingNotice(){
-  const active=running&&isRace()&&!crashed&&((race.status==='landing'||race.route.gates[race.next]?.kind==='touch-and-go')&&!state.onGround||race.status==='rollout');
+  const active=running&&isRace()&&!race.rescue&&!crashed&&((race.status==='landing'||race.route.gates[race.next]?.kind==='touch-and-go')&&!state.onGround||race.status==='rollout');
   const element=$('notice');
   if(active){
     if(element.hidden){notice((race.status==='rollout'?race.taskHint:landingApproachMessage(race.route,state.model,race.next)),Infinity);element.dataset.landing='true';}
@@ -185,7 +206,12 @@ function updateRace(){
       if(objectiveType(race.route)==='landing'){
         // Let the camera pulse finish before the result pauses flight.
         const completedState=state;
-        setTimeout(()=>{if(running&&!crashed&&state===completedState)showMissionResult({...summary,keepRadio:true});},900);
+        if(race.rescue){
+          rescueDisplay(null);missionRadio.stop();engineAudio.applause();
+          rescueRadio.say('tower','Flight four one seven, welcome home.');
+          notice('VĚŽ  /  Vítejte doma, lete 417.',4200);
+        }
+        setTimeout(()=>{if(running&&!crashed&&state===completedState)showMissionResult({...summary,keepRadio:true});},race.rescue?4200:900);
       }else showMissionResult(summary);
     }else if(['touch-and-go','rollout','failed'].includes(event.status)){notice(race.taskHint,Infinity);if(event.status==='rollout')$('notice').dataset.landing='true';}
     else if(event.status==='discovered')notice(discoveryMessage(race.route,event.index,collected),6500);
@@ -200,14 +226,15 @@ function updateRace(){
 function showMissionResult({reward,keepRadio=false,newAchievements=[]}){
   pauseFlight(true,keepRadio);
   const medal=reward?.medal||'bronze';
-  $('resultTitle').textContent=currentMission().title;
+  $('resultTitle').textContent=currentMission().id==='flight417'?'186 zachráněných životů':currentMission().title;
   const stars=starsForMedal(medal);
+  engineAudio.celebrate(stars);
   $('resultMedal').setAttribute('aria-label',`${stars} ze 3 hvězd · ${MEDAL_NAMES[medal]}`);
   $('resultMedal').dataset.medal=medal;
   $('resultMedal').querySelectorAll('.result-star').forEach((star,index)=>{star.dataset.earned=String(index<stars);});
   $('resultMedalName').textContent=MEDAL_NAMES[medal];
   $('resultSaveWarning').hidden=reward?.saved!==false;
-  const achievement=newAchievements[0];
+  const achievement=newAchievements.find(item=>item.id==='guardian')||newAchievements[0];
   $('resultAchievement').hidden=!achievement;
   if(achievement){$('resultAchievementImage').src=achievement.image;$('resultAchievementTitle').textContent=achievement.title;$('resultAchievementExtra').textContent=newAchievements.length>1?`+ další ${newAchievements.length-1} ve sbírce`:'';}
   const promoted=reward?.rankUp&&reward.saved;
@@ -220,14 +247,33 @@ function showMissionResult({reward,keepRadio=false,newAchievements=[]}){
   $('resultNext').hidden=!nextReady;
   if(nextReady)$('resultNext').textContent=`Další mise: ${getMission(reward.nextMissionId).title} →`;
   const unlocked=reward?.saved&&reward.newMissions?.[0];
-  $('resultUnlocks').hidden=!unlocked;
+  const fresh=reward?.saved&&reward.newAircraft?.[0];
+  const landing=newAchievements.some(item=>item.id==='first-landing');
+  const plane=fresh||(landing&&nextReady&&isAircraftUnlocked('lowWing')?'lowWing':null);
+  $('resultPlane').hidden=!plane;
+  if(plane){
+    $('resultPlaneImage').src=`/images/aircraft-${plane}-thumb-v1.jpg`;
+    $('resultPlaneLabel').textContent=fresh?'NOVÉ LETADLO ODEMČENO':'PŘIPRAVENO K LETU';
+    $('resultPlaneName').textContent=AIRCRAFT[plane].name;
+    $('resultPlaneHint').textContent=nextReady?'Vyber si ho v další misi.':'Najdeš ho v hangáru.';
+  }
+  $('resultUnlocks').hidden=!unlocked||Boolean(plane);
   if(unlocked)$('resultUnlocks').textContent=`Odemčena mise: ${getMission(unlocked).title}`;
+  $('resultMenu').hidden=Boolean(nextReady);
   $('resultMenu').classList.toggle('primary',!nextReady);
   const dialog=$('missionResult');dialog.hidden=false;
   dialog.classList.remove('result-animate');
   void dialog.offsetWidth;
   dialog.classList.add('result-animate');
-  $(nextReady?'resultNext':'resultMenu').focus({preventScroll:true});
+  const actions=$('resultActions'),primary=$(nextReady?'resultNext':'resultMenu');
+  const reveal=actions.getAnimations?.().find(animation=>animation.animationName==='result-actions-in');
+  actions.inert=Boolean(reveal);
+  if(!reveal){primary.focus({preventScroll:true});return;}
+  dialog.focus({preventScroll:true});
+  reveal.finished.then(()=>{
+    actions.inert=false;
+    if(!dialog.hidden&&document.activeElement===dialog)primary.focus({preventScroll:true});
+  },()=>{});
 }
 function syncControls({keepGlobeView=false}={}){
   syncFlightCameraSelect();
@@ -236,9 +282,9 @@ function syncControls({keepGlobeView=false}={}){
   for(const id of ['connectionButton','demoMode','googleMode'])$(id).disabled=busy;
   for(const id of ['demoMode','googleMode'])$(id).setAttribute('aria-pressed',String(mode===(id==='demoMode'?'demo':'google')));
   $('startButton').disabled=busy||!viewer;
-  $('startButton').querySelector('span').textContent=running?(crashed?'Nový pokus':'Pokračovat v letu'):menuStep===1?'Vybrat typ hry':menuStep===2?(isRace()?'Vybrat misi':'Vybrat lokalitu'):mode==='demo'?'Spustit offline trénink':isRace()?'Spustit misi':mapDraft?'Potvrdit start':'Vzlétnout';
+  $('startButton').querySelector('span').textContent=running?(crashed?'Nový pokus':'Pokračovat v letu'):menuStep===2?'Vybrat místo':mode==='demo'?'Spustit offline trénink':isRace()?'Spustit misi':mapDraft?'Potvrdit start':'Vzlétnout';
   $('gameMode').disabled=busy||running;
-  $('aircraftModel').disabled=busy||(running&&isRace());
+  $('aircraftModel').disabled=busy||(isRace()&&(running||missionId==='flight417'));
   for(const id of ['timeOfDay','weather'])$(id).disabled=busy||isRace();
   if(raceView)raceView.show=isRace()&&mode==='google';
   $('keyStatus').textContent=ionToken?'Připojeno':'Připojit mapy';
@@ -252,11 +298,9 @@ function syncControls({keepGlobeView=false}={}){
   const mission=currentMission();
   const place=isRace()?{...mission.location,...missionStart(mission)}:selectedPlace(locationKey,customLocation);
   syncGameMenu({running,busy,mode,hasToken:Boolean(ionToken),step:menuStep,place,mission,draft:mapDraft});
-  const missionGlobe=false; // FlyAtlas uses one focused next-flight choice; the globe belongs to free flight.
   destinationGlobe?.sync({
-    host:missionGlobe?$('missionGlobeHost'):freeGlobe?$('freeGlobeHost'):null,
-    mission:missionGlobe?mission:null,place,draft:mapDraft,
-    progress:missionGlobe?missionProgress():null,busy,keepView:keepGlobeView
+    host:freeGlobe?$('freeGlobeHost'):null,mission:null,place,draft:mapDraft,
+    progress:null,busy,keepView:keepGlobeView
   });
   $('cancelStartDraft').hidden=!mapDraft;
   $('cancelStartDraft').disabled=busy;
@@ -309,7 +353,7 @@ function endFlight(){
   crashEffect?.clear();
   $('missionResult').hidden=true;
   geographyGuide?.setMissionPlaces?.([]);
-  stopInspectDrag();flightOrbit=null;exitPhotoMode();$('flightWarning').hidden=true;
+  $('rescue417').hidden=true;stopInspectDrag();flightOrbit=null;exitPhotoMode();$('flightWarning').hidden=true;
   menuStep=1;running=false;paused=false;crashed=false;updateLandingNotice();keys.clear();mobileControls.reset();$('flightUI').hidden=true;setFlightMenuVisible(false);
   $('pauseOverlay').classList.remove('crashed');
   engineAudio.stop();
@@ -349,9 +393,10 @@ async function prepareGoogle({continueLoading=false}={}){
 async function startFlight(){
   if(busy)return;
   if(running){closeGameMenu();return;}
+  if(isRace()&&missionId==='flight417')applyAircraftModel('airliner');
   const model=$('aircraftModel').value;
   if(!Object.hasOwn(AIRCRAFT_PROFILES,model)){showError('Vyber letadlo pro tento let.');return;}
-  if(isRace()&&!isAircraftUnlocked(model)){showError('Toto letadlo se odemkne na vyšší úrovni pilota.');return;}
+  if(isRace()&&missionId!=='flight417'&&!isAircraftUnlocked(model)){showError('Toto letadlo se odemkne na vyšší úrovni pilota.');return;}
   if(isRace()&&!isMissionUnlocked(missionId)){showError('Tato mise je zatím zamčená. Dokonči předchozí brněnské mise.');return;}
   if(isRace()&&mode!=='google'){showError('Mise vyžadují připojené Google 3D mapy.');return;}
   exitPhotoMode();
@@ -390,7 +435,7 @@ async function startFlight(){
     loading('Připravuji sbírku památek…',{completed,total});
     const ready=await geographyGuide.ready;
     if(token!==epoch)return;
-    if(!ready){showError('Sbírku památek se nepodařilo načíst. Obnov stránku a zkus misi znovu.');busy=false;loading(null);return;}
+    if(!ready){showError('Sbírku památek se nepodařilo načíst. Obnov stránku a zkus misi znovu.');busy=false;loading(null);syncControls();return;}
     loading('Sbírka památek připravena',{completed:++completed,total});
   }
   geographyGuide.setMissionPlaces(isRace()&&objectiveType(race.route)==='sightseeing'?race.route.gates.map(gate=>gate.placeId):[]);
@@ -398,7 +443,7 @@ async function startFlight(){
   origin={lat:p.lat,lon:p.lon};startup={...origin,altitude:ground+450,heading:300,model};
   if(isRace()){
     const start=missionStart({...currentMission(),route:race.route});
-    startup.altitude=race.route.groundStart?ground+GROUND_CLEARANCE:Math.max(start.altitude,ground+80);
+    startup.altitude=race.route.emergency?ground+265:race.route.groundStart?ground+GROUND_CLEARANCE:Math.max(start.altitude,ground+80);
     startup.heading=start.heading;startup.onGround=Boolean(race.route.groundStart);
     startup.wind=race.route.wind||null;startup.engineLimit=race.route.engineLimit??1;
     startup.gustStrength=race.route.gustStrength??0;
@@ -411,7 +456,7 @@ async function startFlight(){
   viewer.scene.screenSpaceCameraController.enableInputs=false;viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);aircraft.show=true;
   $('flightUI').hidden=false;setFlightMenuVisible(false);document.body.classList.remove('flight-paused');document.body.classList.add('flying','panel-hidden');
   
-  updateCamera();updateHUD();loading(null);syncControls();$('startButton').blur();notice(isRace()?missionBrief(race.route):'Jsi ve vzduchu. Šipkami řídíš, W / S mění výkon.',isRace()?9000:5000);
+  updateCamera();updateHUD();loading(null);syncControls();$('startButton').blur();if(race.rescue)$('notice').hidden=true;else notice(isRace()?missionBrief(race.route):'Jsi ve vzduchu. Šipkami řídíš, W / S mění výkon.',isRace()?9000:5000);
 }
 function updatePauseLocation(){
   const {lat,lon}=state;
@@ -543,7 +588,7 @@ async function savePhoto(){
 function crash(reason){
   if(crashed)return;
   stopInspectDrag();
-  if(isRace())race.fail();
+  if(isRace()){race.fail();rescueDisplay(null);}
   paused=true;crashed=true;$('pauseHint').hidden=true;engineAudio.pause();missionRadio.stop();keys.clear();mobileControls.reset();setFlightMenuVisible(false);$('pauseOverlay').classList.add('crashed');
   $('pauseHomeTitle').textContent='Kontakt s povrchem';$('resumeLabel').textContent='Zkusit let znovu';
   $('pauseText').textContent=reason||'Další pokus začíná zase bezpečně ve vzduchu.';$('pauseText').hidden=false;
@@ -577,6 +622,7 @@ function continueFreeFlight(){
   $('gameMode').value='free';
   freeConditions={time:$('timeOfDay').value,weather:$('weather').value};
   locationKey='custom';customLocation={lat:state.lat,lon:state.lon,name:place.name};
+  if(race.rescue){race.rescue=null;flightOrbit=null;state.wind=null;delete state.yawTrim;}
   state.engineLimit=1;
   delete state.engineFailure;
   if(state.gustStrength){state.gustStrength=0;state.gustIntensity=0;state.wind=null;}
@@ -666,7 +712,7 @@ function drawRadar(){
     const nav=missionRadarState(race,state),history=trail.map(point=>({lat:origin.lat+point.y/EARTH/RAD,lon:origin.lon+point.x/(EARTH*Math.cos(origin.lat*RAD))/RAD}));
     drawMissionRadar($('radar').getContext('2d'),nav,history);
     $('radarRange').textContent=radarDistance(nav.range);
-    $('radarNextGate').textContent=nav.target?`${objectiveType(race.route)==='sightseeing'?'DALŠÍ PAMÁTKA':'DALŠÍ BOD'} ${nav.next+1} / ${nav.total}`:nav.complete?'MISE DOKONČENA':'POKUS UKONČEN';
+    $('radarNextGate').textContent=race.rescue&&nav.target?'NOUZOVÉ PŘISTÁNÍ':nav.target?`${objectiveType(race.route)==='sightseeing'?'DALŠÍ PAMÁTKA':'DALŠÍ BOD'} ${nav.next+1} / ${nav.total}`:nav.complete?'MISE DOKONČENA':'POKUS UKONČEN';
     $('radarNextName').textContent=nav.target?.name||(nav.complete?'Cíl! Trasa dokončena.':'R · nový pokus');
     $('radarTargetDirection').textContent=nav.target?nav.turn:'';
     $('radarTargetDistance').textContent=nav.target?radarDistance(nav.target.distance):'';
@@ -698,7 +744,7 @@ function updateFlightFeedback(){
   const gusting=active&&state.gustIntensity>.25;
   const failure=active&&state.engineFailure;
   const condition=gusting?'SILNÉ PORYVY · koriguj směr a náklon.':turbulenceFeedback.active?'TURBULENCE · krátké poryvy vzduchu, udržuj směr letu.':maneuverText?'PRUDKÝ MANÉVR · '+maneuverText:'';
-  const engineWarning=failure==='right'?'PRAVÝ MOTOR VYSAZEN · koriguj doleva':failure==='single'?'ZTRÁTA VÝKONU MOTORU · hlídej rychlost':'';
+  const engineWarning=failure==='right'?(state.yawTrim>.8?'PRAVÝ MOTOR VYSAZEN':'PRAVÝ MOTOR VYSAZEN · koriguj doleva'):failure==='single'?'ZTRÁTA VÝKONU MOTORU · hlídej rychlost':'';
   const warningText=warning==='stall'?'PÁDOVÁ RYCHLOST · přidej výkon a sniž stoupání':warning==='slow'?'NÍZKÁ RYCHLOST · přidej výkon':'';
   $('flightWarning').hidden=!warningText&&!condition&&!engineWarning;
   $('flightWarning').dataset.level=warning||(failure?'engine':gusting||turbulenceFeedback.active?'turbulence':maneuverWarning?'maneuver':'');
@@ -714,25 +760,52 @@ function tick(now){
   weatherEffects?.updateRain?.(now,running&&!paused&&!busy&&!crashed&&$('weather').value==='rain');
   if(running&&!paused&&!busy){
     const wasOnGround=Boolean(state.onGround),previousAltitude=state.altitude;
-    stepFlight(state,input(),dt);
-    const touchdownAltitude=surfaceHeight+GROUND_CLEARANCE;
-    const crossingSurface=!state.onGround&&previousAltitude>touchdownAltitude&&state.altitude<=touchdownAltitude;
-    const surfaceInterval=state.onGround||state.altitude-surfaceHeight<35?100:Math.max(40,250*80/Math.max(state.speed,15));
-    if(crossingSurface||now-lastSurface>surfaceInterval){
-      lastSurface=now;
-      checkLandingSurface();
-      if(now>noticeLock){
-        if(mode==='google'&&!Number.isFinite(surfaceHeight))notice('Povrch se ještě načítá. Detekce kolizí je dočasně nedostupná.',3000);
+    const rescue=race.rescue;
+    if(rescue?.intro>0){
+      rescue.intro=Math.max(0,rescue.intro-Math.min(dt,.1));
+      if(rescue.intro<3.3&&rescue.intro>=1.6)rescueDisplay('intro','Posádka získala zpět řízení. Přitáhni hned po převzetí!  ↓');
+      if(rescue.intro<1.6){
+        rescueDisplay('cut','Přebíráš řízení za  '+Math.ceil(rescue.intro));
+        flightOrbit=rescue.intro?{headingOffset:rescue.intro*.68,elevation:.2,distance:120+rescue.intro*40}:null;
+        updateCamera();
       }
+    }else{
+      stepFlight(state,input(),dt);
+      if(rescue&&!['failed','finished'].includes(race.status)){
+        const previous=rescue.phase;
+        const message=advanceRescue(race,state,surfaceHeight,Math.min(dt,.05));
+        rescueDisplay(rescue.phase,message);
+        if(rescue.phase==='dive'&&rescue.alarm===-1){
+          missionRadio.stop();rescueRadio.say('pilot','Captain, pull up! Pull up!');
+        }
+        if(previous!==rescue.phase){
+          if(rescue.phase==='recover')missionRadio.stop();
+          if(rescue.phase==='tower')rescueRadio.say('tower','Flight four one seven, priority granted. Runway two eight right cleared to land.');
+          if(rescue.phase==='engine')rescueRadio.say('pilot','Right engine failure. Correct to the left.');
+        }
+        if(rescue.phase==='dive'&&state.elapsed-rescue.alarm>.8){engineAudio.terrainAlarm();rescue.alarm=state.elapsed;}
+      }
+      const touchdownAltitude=surfaceHeight+GROUND_CLEARANCE;
+      const crossingSurface=!state.onGround&&previousAltitude>touchdownAltitude&&state.altitude<=touchdownAltitude;
+      const surfaceInterval=state.onGround||state.altitude-surfaceHeight<35?100:Math.max(40,250*80/Math.max(state.speed,15));
+      if(crossingSurface||now-lastSurface>surfaceInterval){
+        lastSurface=now;
+        checkLandingSurface();
+        if(now>noticeLock){
+          if(mode==='google'&&!Number.isFinite(surfaceHeight))notice('Povrch se ještě načítá. Detekce kolizí je dočasně nedostupná.',3000);
+        }
+      }
+      const sinkRate=state.verticalSpeed,contact=resolveGroundContact(state,surfaceHeight,surfaceFlat);
+      if(contact==='landed')landed();else if(contact==='crash')crash(landingFailureReason(state,surfaceFlat));
+      const transition=runwayTransition(wasOnGround,state,contact);
+      if(transition)runwayEvent(transition,sinkRate);
+      updateRace();updateFlightFeedback();
+      if(rescue&&race.status==='failed')rescueDisplay(null);
+      if(rescue&&race.status==='finished')flightOrbit={headingOffset:.35+(state.elapsed-race.finishedAt)*.64,elevation:.22,distance:135};
+      if(state.elapsed-lastTrail>1){trail.push(offsetMeters(state.lat,state.lon,origin));if(trail.length>1800)trail.shift();lastTrail=state.elapsed;}
+      if(mode==='google'&&cityLabels&&now-lastLabels>1200){lastLabels=now;cityLabels.update(state.lat,state.lon);}
+      updateCamera();if(now-lastHud>100){lastHud=now;updateHUD();}
     }
-    const sinkRate=state.verticalSpeed,contact=resolveGroundContact(state,surfaceHeight,surfaceFlat);
-    if(contact==='landed')landed();else if(contact==='crash')crash(landingFailureReason(state,surfaceFlat));
-    const transition=runwayTransition(wasOnGround,state,contact);
-    if(transition)runwayEvent(transition,sinkRate);
-    updateRace();updateFlightFeedback();
-    if(state.elapsed-lastTrail>1){trail.push(offsetMeters(state.lat,state.lon,origin));if(trail.length>1800)trail.shift();lastTrail=state.elapsed;}
-    if(mode==='google'&&cityLabels&&now-lastLabels>1200){lastLabels=now;cityLabels.update(state.lat,state.lon);}
-    updateCamera();if(now-lastHud>100){lastHud=now;updateHUD();}
   }
   geographyGuide?.update(state,{active:running&&mode==='google',paused:paused||busy||crashed,ground:surfaceHeight,auto:true,visible:!photo.active&&document.body.classList.contains('panel-hidden')});
   requestAnimationFrame(tick);
@@ -1078,13 +1151,17 @@ async function init(){
     destinationGlobe=createDestinationGlobe({C,root:$('destinationGlobe'),
       missions:DISPLAY_MISSIONS,
       onMission:id=>chooseMission(id,{showBriefing:true,keepGlobeView:true}),onPoint:previewStart});
-    initGameMenu(syncControls,chooseLocation,chooseMission);syncControls();loading(null);requestAnimationFrame(tick);if(ionToken)prepareGoogle();
+    initGameMenu(syncControls,chooseLocation,chooseMission);syncControls();loading(null);requestAnimationFrame(tick);
+    if(localRescuePreview()&&new URLSearchParams(location.search).get('mission')==='flight417'){
+      openLaunchPath('career');
+      chooseMission('flight417',{showBriefing:true});
+    }
   }catch(error){console.error('FlyAtlas initialization failed:',error);loadingScreen.fail('3D prostředí se nepodařilo spustit','Při spuštění nastala chyba. Obnov stránku; pokud se chyba opakuje, dej mi vědět. Podrobnosti jsou v konzoli prohlížeče.');}
 }
 $('demoMode').onclick=()=>{$('connectionDialog').close();setMode('demo');};$('googleMode').onclick=()=>{$('connectionDialog').close();setMode('google');};
-$('startButton').onclick=()=>{if(running)closeGameMenu();else if(menuStep<3)setMenuStep(menuStep+1);else if(isRace()&&!isMissionUnlocked(missionId))chooseMission(missionProgress().nextMissionId||'first-takeoff',{showBriefing:true});else if(mapDraft)confirmStartDraft();else startFlight();};$('resumeButton').onclick=()=>crashed?restart():pauseFlight(false);$('restartButton').onclick=restart;$('endButton').onclick=endFlight;$('soundButton').onclick=toggleSound;
-$('resultContinue').onclick=continueFreeFlight;$('resultRetry').onclick=restart;$('resultMenu').onclick=()=>{endFlight();setMenuStep(3);};
-$('resultNext').onclick=()=>{const next=missionProgress().nextMissionId;if(!next)return;endFlight();setMenuStep(3);chooseMission(next,{showBriefing:true});};
+$('startButton').onclick=()=>{if(running)closeGameMenu();else if(menuStep<3)setMenuStep(menuStep+1);else if(isRace()&&!isMissionUnlocked(missionId))chooseMission(missionProgress().nextMissionId||'first-takeoff');else if(mapDraft)confirmStartDraft();else startFlight();};$('resumeButton').onclick=()=>crashed?restart():pauseFlight(false);$('restartButton').onclick=restart;$('endButton').onclick=endFlight;$('soundButton').onclick=toggleSound;
+$('resultContinue').onclick=continueFreeFlight;$('resultMenu').onclick=()=>{endFlight();setMenuStep(3);};
+$('resultNext').onclick=()=>{const next=missionProgress().nextMissionId;if(!next)return;endFlight();setMenuStep(3);chooseMission(next);};
 $('photoButton').onclick=enterPhotoMode;$('photoExit').onclick=leavePhotoMode;
 $('photoReset').onclick=resetPhotoCamera;$('photoCapture').onclick=savePhoto;
 $('photoHideControls').onclick=()=>setPhotoControlsHidden(true);$('photoRestoreControls').onclick=()=>setPhotoControlsHidden(false);
@@ -1127,6 +1204,8 @@ $('gameMode').onchange=()=>{
   else{syncControls();overview();}
 };
 function applyMission(){
+  if(missionId==='flight417'&&isMissionUnlocked(missionId))applyAircraftModel('airliner');
+  else if(!isAircraftUnlocked(state.model))applyAircraftModel(careerAircraft(missionId,preferredModel,missionProgress().level));
   const mission=currentMission();race.setRoute(mission.route);raceView?.setRoute(mission.route);
   $('timeOfDay').value=mission.time;$('weather').value=mission.weather;applyTimeOfDay();
 }
@@ -1136,7 +1215,6 @@ function chooseMission(id,{showBriefing=false,keepGlobeView=false}={}){
   if(showBriefing)openMissionBriefing();
 }
 function openMissionBriefing(){
-  if($('careerMapDialog').open)$('careerMapDialog').close();
   $('missionMore').open=true;
   openDialog('missionDetails');
   $('missionDetails').querySelector('.mission-briefing-body').scrollTop=0;
@@ -1144,6 +1222,9 @@ function openMissionBriefing(){
 function setMenuStep(step){
   if(busy||running)return;
   menuStep=step;showError('');syncControls();$('sidebar').scrollTo({top:0,behavior:'instant'});
+  const target=step===1?'launchNow':step===2?'aircraftListHeading':isRace()?'missionCards':'locationHeading';
+  $(target).tabIndex=step===1?0:-1;
+  $(target).focus({preventScroll:true});
 }
 function chooseLocation(key){
   if(busy||running||isRace())return;
@@ -1179,8 +1260,9 @@ $('cancelStartDraft').onclick=()=>{
   cancelStartDraft();
   $('randomStart').focus({preventScroll:true});
 };
-$('globeMissionDetails').onclick=openMissionBriefing;
+$('routeButton').onclick=$('globeMissionDetails').onclick=openMissionBriefing;
 $('missionBriefingStart').onclick=()=>{
+
   $('missionDetails').close();
   $('startButton').click();
 };
@@ -1189,13 +1271,72 @@ $('briefingAircraft').onchange=()=>{
   if(!isAircraftUnlocked(chosen)){$('briefingAircraft').value=$('aircraftModel').value;return;}
   $('aircraftModel').value=chosen;
   $('aircraftModel').dispatchEvent(new Event('change',{bubbles:true}));
+  syncControls();
 };
 $('globeMissionList').onclick=()=>{
   $('missionCards').focus({preventScroll:true});
   $('missionListHeading').scrollIntoView({block:'start'});
 };
-$('locationBack').onclick=()=>setMenuStep(menuStep-1);
-$('stepSetup').onclick=()=>setMenuStep(1);$('stepGameType').onclick=()=>setMenuStep(2);$('stepLocation').onclick=()=>setMenuStep(3);
+$('locationBack').onclick=()=>setMenuStep(1);
+function openLaunchPath(path){
+  if(busy||running)return;
+  showError('');
+  const career=['career','details','launch'].includes(path)&&!(path==='launch'&&mode==='demo');
+  const progress=career?missionProgress():null;
+  const next=progress?.nextMissionId;
+  if(career){
+    missionId=next||DISPLAY_MISSIONS[0].id;
+    if(mode==='demo'){mode='google';epoch++;resetScene();}
+  }
+  if(isRace()!==career){
+    $('gameMode').value=career?'missions':'free';
+    $('gameMode').dispatchEvent(new Event('change'));
+  }
+  if(career){
+    const model=careerAircraft(missionId,preferredModel,progress.level);
+    if(state.model!==model)applyAircraftModel(model);
+    applyMission();
+    if(path==='launch'&&next){startFlight();return;}
+    setMenuStep(3);
+    if(path==='details'&&next)openMissionBriefing();
+  }else if(path==='launch')startFlight();
+  else setMenuStep(path==='hangar'?2:3);
+}
+$('openCareer').onclick=()=>openLaunchPath('career');
+$('launchNow').onclick=()=>openLaunchPath('launch');
+$('launchDetails').onclick=()=>openLaunchPath('details');
+$('openFree').onclick=()=>openLaunchPath('free');
+$('openHangar').onclick=()=>openLaunchPath('hangar');
+$('sidebar').addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(button&&!button.disabled&&!running)engineAudio.select(button.matches('.primary,#launchNow'));
+},true);
+$('launchOptions').addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  $('launchOptions').hidePopover();
+  if(button.dataset.command)$(button.dataset.command).click();
+},true);
+$('launchCredits').onclick=()=>{
+  const dialog=$('creditsDialog');
+  dialog.querySelector('.credits-copy')?.remove();
+  const copy=document.createElement('div');
+  copy.className='credits-copy';
+  for(const item of document.querySelectorAll('.model-credits > :not(summary)')){
+    copy.append(item.cloneNode(true));
+  }
+  for(const item of copy.querySelectorAll('[id]'))item.removeAttribute('id');
+  dialog.append(copy);
+  dialog.showModal();
+};
+$('freeAircraft').onchange=()=>{
+  $('aircraftModel').value=$('freeAircraft').value;
+  $('aircraftModel').dispatchEvent(new Event('change'));
+  syncControls({keepGlobeView:true});
+};
+document.querySelector('.brand-logo').onclick=event=>{
+  if(!running){event.preventDefault();setMenuStep(1);}
+};
 function closeGameMenu(){
   if(!running||!$('missionResult').hidden)return;
   document.body.classList.add('panel-hidden');
@@ -1214,7 +1355,7 @@ $('keyForm').onsubmit=event=>{event.preventDefault();const value=$('ionToken').v
 $('forgetKey').onclick=()=>{locationSearch?.cancel();ionToken='';saveToken('');$('ionToken').value='';epoch++;busy=false;if(tileset){viewer.scene.primitives.remove(tileset);tileset=undefined;}$('connectionDialog').close();setMode('demo');notice('Cesium ion token byl odstraněn z tohoto prohlížeče.');};
 window.addEventListener('keydown',event=>{
   if(running&&!$('missionResult').hidden){if(event.code==='KeyR'&&!event.repeat){event.preventDefault();restart();}else if(['Escape','Space','KeyP','KeyF'].includes(event.code))event.preventDefault();return;}
-  if(event.code==='Escape'&&!running&&menuStep>1&&!document.querySelector('dialog[open]')){event.preventDefault();if(mapDraft)cancelStartDraft();else setMenuStep(menuStep-1);return;}
+  if(event.code==='Escape'&&!running&&menuStep>1&&!document.querySelector('dialog[open]')){event.preventDefault();if(mapDraft)cancelStartDraft();else setMenuStep(1);return;}
   if(event.code==='Escape'&&!photo.active&&!document.querySelector('dialog[open]')&&running){event.preventDefault();if(event.repeat)return;toggleFlightMenu();return;}
   if(photo.active&&['Escape','KeyF'].includes(event.code)){
     event.preventDefault();if(!event.repeat)leavePhotoMode();return;

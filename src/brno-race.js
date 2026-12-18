@@ -31,7 +31,7 @@ export function formatRaceTime(seconds){
 export class BrnoRace{
   constructor(route=BRNO_ROUTE){this.setRoute(route);}
   setRoute(route){this.route=route;this.reset();}
-  reset(){this.next=0;this.status='ready';this.startedAt=null;this.finishedAt=null;this.previous=null;this.hold=0;this.score=0;this.preciseSeconds=0;this.judgedSeconds=0;this.taskHint='';this.landingPenalties=null;this.touchdowns=[];}
+  reset(){this.rescue=null;this.next=0;this.status='ready';this.startedAt=null;this.finishedAt=null;this.previous=null;this.hold=0;this.score=0;this.preciseSeconds=0;this.judgedSeconds=0;this.taskHint='';this.landingPenalties=null;this.touchdowns=[];}
   elapsed(time){return this.startedAt===null?0:Math.max(0,(this.finishedAt??time)-this.startedAt);}
   fail(){if(this.status!=='finished')this.status='failed';}
   finishTask(state){
@@ -53,6 +53,9 @@ export class BrnoRace{
     if(type==='landing'){
       const target=this.route.gates[this.next];
       const reject=message=>{this.fail();this.taskHint=message+' R · nový pokus.';return [{index:this.next,status:'failed'}];};
+      if(this.route.emergency&&this.status!=='landing'){
+        return state.onGround?reject('Let 417 nebyl stabilizovaný. Přistání se nezdařilo.'):[];
+      }
       if(this.status==='rollout'){
         const {across}=landingOffset(this.route,state);
         const {along}=landingOffset(this.route,state,objective.stop);

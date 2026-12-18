@@ -110,5 +110,5 @@ export function createMissionRadio({caption,enabled=()=>true,transmission=()=>{}
     playTurn(0);
     return line;
   }
-  return{play:mission=>speakLine(missionRadioLine(mission)),flightEvent:kind=>speakLine(runwayRadioLine(kind)),stop,unlock(){refreshVoices();try{speech?.resume?.();}catch{}}};
+  return{say:(speaker,text)=>speakLine(exchange("emergency",[{speaker,text}])),play:mission=>speakLine(missionRadioLine(mission)),flightEvent:kind=>speakLine(runwayRadioLine(kind)),stop,unlock(){refreshVoices();try{speech?.resume?.();}catch{}}};
 }

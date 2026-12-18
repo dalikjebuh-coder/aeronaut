@@ -42,6 +42,11 @@ test('published game resolves its scripts, map workers, photos, models and audio
       assert.ok(locations.includes(`${basePath}images/location-prague-v1.jpg`));
       const audio=await readFile(join(outDir,'engine-audio.js'),'utf8');
       assert.ok(audio.includes(`${basePath}audio/propeller.ogg`));
+      const cockpits=await readFile(join(outDir,'pilot-cockpit.js'),'utf8');
+      for(const model of ['high-wing-cockpit.glb','hornet-cockpit.glb']){
+        assert.ok(cockpits.includes(`${basePath}models/${model}`));
+        await access(join(outDir,'models',model));
+      }
       const guide=await readFile(join(outDir,'geography-guide.js'),'utf8');
       // Run the actual photo guard from the published code using its public configuration.
       const guard=guide.slice(guide.indexOf('const localPhotoSource='),guide.indexOf('const photoPage='));

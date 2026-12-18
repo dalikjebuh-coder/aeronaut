@@ -8,7 +8,7 @@ export const LEVEL_XP=Object.freeze([0,100,250,450]);
 export const MEDAL_NAMES=Object.freeze({bronze:'Bronz',silver:'Stříbro',gold:'Zlato'});
 export const MEDAL_XP=Object.freeze({bronze:50,silver:75,gold:100});
 export const PILOT_RANKS=Object.freeze(['Kadet','Pilot','Zkušený pilot','Velitel letu','Kapitán','Šéfpilot']);
-export const CAREER_XP=Object.freeze([0,5,11,17,23,28]); // completed flights, kept as a public progress scale
+export const CAREER_XP=Object.freeze([0,5,11,17,24,29]); // completed flights, kept as a public progress scale
 const MEDAL_KEY='aeronaut.mission-medal.v2.';
 const COMPLETED_PREFIX='aeronaut.mission-completed.v1.';
 const LEGACY_LANDING=/^aeronaut\.score\.brno-landing-(easy|normal|hard)-v1\./;
@@ -34,6 +34,9 @@ export function medalFor(id,storage){
   if(get(COMPLETED_PREFIX+id,storage)==='1'||id==='brno-landing'&&previousLandingRecord(storage))return'bronze';
   return null;
 }
+export function localRescuePreview(host=globalThis.location?.hostname){
+  return host==='127.0.0.1'||host==='localhost'||host==='[::1]';
+}
 export function missionProgress(storage){
   const completed=new Set(),medals=new Map();let xp=0;
   for(const mission of MISSIONS){
@@ -44,15 +47,25 @@ export function missionProgress(storage){
   for(const {id} of RETIRED_RUNWAY_MISSIONS)xp+=MEDAL_XP[medalFor(id,storage)]??0;
   const nextId=CAREER_IDS.find(id=>!completed.has(id));
   const unlocked=new Set([...completed,...(nextId?[nextId]:[])]);
+  if(localRescuePreview())unlocked.add("flight417");
+  // Older saves could pass SFO before flight 417 existed. Preserve their
+  // next route and rank without granting a medal for the new rescue.
+  const legacy=completed.has('sfo-arrival')&&!completed.has('flight417');
+  const rankFlights=new Set(completed);
+  if(legacy){
+    rankFlights.add('flight417');
+    const previousNext=CAREER_IDS.find(id=>!rankFlights.has(id));
+    if(previousNext)unlocked.add(previousNext);
+  }
   const unlockedCount=BRNO_MISSION_IDS.filter(id=>unlocked.has(id)).length;
   const level=LEVEL_XP.reduce((current,threshold,index)=>xp>=threshold?index+1:current,1);
   const careerCount=completed.size;
-  const careerLevel=CAREER_XP.reduce((current,threshold,index)=>careerCount>=threshold?index+1:current,1);
+  const careerLevel=CAREER_XP.reduce((current,threshold,index)=>rankFlights.size>=threshold?index+1:current,1);
   const stars=[...medals.values()].reduce((sum,medal)=>sum+medalRank(medal),0);
   return{completed,medals,unlocked,unlockedCount,total:CAREER_IDS.length,xp,level,nextLevelXp:LEVEL_XP[level]??null,
-    stars,maxStars:MISSIONS.length*3,careerLevel,careerCount,rank:careerRank(completed),nextRank:PILOT_RANKS[careerLevel]??null,
+    stars,maxStars:MISSIONS.length*3,careerLevel,careerCount,rank:careerRank(rankFlights),nextRank:PILOT_RANKS[careerLevel]??null,
     careerStartXp:CAREER_XP[careerLevel-1],nextCareerXp:CAREER_XP[careerLevel]??null,
-    nextMissionId:nextId,chapters:CHAPTERS.map(chapter=>({...chapter,completed:chapter.ids.filter(id=>completed.has(id)).length}))};
+    nextMissionId:nextId,chapters:CHAPTERS.map(chapter=>({...chapter,earned:chapter.ids.every(id=>rankFlights.has(id)),completed:chapter.ids.filter(id=>completed.has(id)).length}))};
 }
 export function isMissionUnlocked(id,storage){return missionProgress(storage).unlocked.has(id);}
 export function isAircraftUnlocked(model,storage){return missionProgress(storage).level>=(AIRCRAFT_LEVELS[model]??Infinity);}

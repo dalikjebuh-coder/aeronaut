@@ -46,7 +46,7 @@ const challengeDetails={
   prague:{skim:[1,2],brief:'Sestup k Vltavě a proleť nízko podél nábřeží. Před zatáčkami zpomal.'},
   sf:{brief:'Sestup nad vodu. Poslední brána vede pod středním rozpětím Golden Gate.'},
   paris:{skim:[2,4],brief:'V noci sleduj Seinu. Nízké brány tě povedou těsně nad řekou.'},
-  nyc:{brief:'Leť po Broadway mezi mrakodrapy přes Times Square, Herald Square a Flatiron. Široké brány a plynulá trasa ti dávají čas na korekce.'},
+  nyc:{version:2,maxGateGrade:.15,brief:'Leť po Broadway mezi mrakodrapy přes Times Square, Herald Square a Flatiron. Široké brány a plynulá trasa ti dávají čas na korekce.'},
   matterhorn:{skim:[2,3],wind:{north:-4,east:6},gustStrength:.85,brief:'Pod hřebenem se drž u svahu. V horských poryvech průběžně koriguj náklon i výšku.'},
   grandcanyon:{skim:[1,3],brief:'Sestup ke Coloradu a proleť nízko mezi skalními stěnami. Další zatáčku si připrav před branou.'},
   'canyon-patrol':{minimumScore:55,brief:'Sleduj řeku v úzkém výškovém pásmu i mezi branami. Připrav si další zatáčku předem.'},
@@ -60,7 +60,7 @@ const challengeDetails={
 
 export function challengeRoute(mission,model){
   const {route}=mission,details=challengeDetails[mission.id]||{};
-  const {skim,minimumScore,...scenario}=details;
+  const {skim,minimumScore,version=1,...scenario}=details;
   const type=route.objective?.type;
   const aircraftScale=model==='airliner'?1.45:model==='lowWing'?1.15:1;
   const radiusScale=(mission.fixedRoute ? .58 : 1)*aircraftScale;
@@ -79,7 +79,7 @@ export function challengeRoute(mission,model){
     objective={...objective,minHeight:rockSlalom?20:minHeight,maxHeight:rockSlalom?240:maxHeight,
       corridor:Math.round(corridor*(mission.fixedRoute ? .56 : .8)),minimumScore:minimumScore??40};
   }
-  return{...route,...scenario,id:route.id+'-challenge-v1',terrainFollowing:true,objective,gates};
+  return{...route,...scenario,id:route.id+'-challenge-v'+version,terrainFollowing:true,objective,gates};
 }
 
 // Sample across each gate so its opening clears terrain even on uneven ground.
@@ -100,6 +100,15 @@ export function resolveRouteSurface(route,heights){
     const minimumClearance=radius+(gate.groundSkim?0:8);
     return{...gate,surface,altitude:surface+(['landing','touch-and-go'].includes(gate.kind)?3:Math.max(gate.clearance,minimumClearance))};
   });
+  if(route.maxGateGrade){
+    // Spread a tall obstacle's climb and descent across nearby gates without lowering their sampled clearance.
+    const maxRise=gates.slice(1).map((gate,index)=>{
+      const {x,y}=offsetMeters(gate.lat,gate.lon,gates[index]);
+      return Math.hypot(x,y)*route.maxGateGrade;
+    });
+    for(let i=1;i<gates.length;i++)gates[i].altitude=Math.max(gates[i].altitude,gates[i-1].altitude-maxRise[i-1]);
+    for(let i=gates.length-2;i>=0;i--)gates[i].altitude=Math.max(gates[i].altitude,gates[i+1].altitude-maxRise[i]);
+  }
   return{...route,gates,altitude:gates[0].altitude,resolved:true};
 }
 // A top-down height query sees the bridge deck even when flying below it.

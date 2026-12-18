@@ -12,12 +12,12 @@
   font-size:clamp(32px,3.4vw,46px);letter-spacing:-1.4px;margin:0 0 8px;
 }
 .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] .location-heading>p{font-size:16px;line-height:1.45;margin:0;color:#b8cbd7}
-.horizon-ui #freeFlightSetup{display:grid;grid-template-columns:minmax(0,1fr) 350px;align-items:start;gap:22px}
-.horizon-ui #freeFlightSetup .free-destination-panel,.horizon-ui #freeFlightSetup .location-search,.horizon-ui #freeFlightSetup #freeAtmosphere{
+.horizon-ui #freeFlightSetup{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,36%,460px);align-items:start;gap:22px}
+.horizon-ui #freeFlightSetup .free-destination-panel{
   min-width:0;border:1px solid #aac3d13b;border-radius:8px;background:#122634;
+  grid-column:1;grid-row:1;padding:20px;
 }
-.horizon-ui #freeFlightSetup .free-destination-panel{padding:20px}
-.horizon-ui #freeFlightSetup .location-search{margin:0;padding:16px 18px}
+.horizon-ui #freeFlightSetup .location-search{margin:0 0 16px;padding:0;border:0}
 .horizon-ui #freeFlightSetup .location-search>label{font-size:14px;font-weight:500;color:#dce7ed;margin:0 0 9px}
 .horizon-ui #freeFlightSetup .location-search-row{display:flex;flex-wrap:nowrap;gap:9px}
 .horizon-ui #freeFlightSetup .location-search-row input{
@@ -44,23 +44,57 @@
 .horizon-ui #freeFlightSetup .location-card strong{font-size:23px;line-height:1.1;letter-spacing:-.5px;text-shadow:0 1px 6px #0008}
 .horizon-ui #freeFlightSetup .location-card[aria-pressed="true"]{border:2px solid #f1cf82;box-shadow:0 0 0 2px #f1cf8222}
 .horizon-ui #freeFlightSetup .location-card>i{right:9px;top:9px;width:24px;height:24px;font-size:16px}
-.horizon-ui #freeFlightSetup .free-flight-sidebar{display:flex;flex-direction:column;gap:14px;min-width:0}
+.horizon-ui #freeFlightSetup .free-flight-sidebar{display:flex;flex-direction:column;grid-column:2;grid-row:1;gap:14px;min-width:0}
 .horizon-ui #freeFlightSetup #selectedLocationPanel{
   margin:0;min-height:84px;padding:16px 18px;gap:13px;background:#183346;border-color:#e7c77d66;align-items:center;
 }
 .horizon-ui #freeFlightSetup #selectedLocationPanel>svg{width:24px;height:24px;flex:none}
 .horizon-ui #freeFlightSetup #selectedLocationPanel>div>span{font-size:11px;line-height:1.3;letter-spacing:1px;color:#c1d4df}
 .horizon-ui #freeFlightSetup #chosenLocationName{font-size:24px;line-height:1.15;margin-top:5px;color:#ffdfa0}
-.horizon-ui #freeFlightSetup #freeAtmosphere{grid-column:auto;grid-row:auto;margin:0;padding:0 0 18px;align-self:auto}
-.horizon-ui #freeFlightSetup #freeAtmosphere .panel-heading{padding:16px 18px;border-bottom:1px solid #a9c3d12b}
-.horizon-ui #freeFlightSetup #freeAtmosphere .panel-heading h2{font-size:21px;line-height:1.2}
-.horizon-ui #freeFlightSetup #freeAtmosphere label{margin:15px 18px 9px;font-size:12px;font-weight:500;letter-spacing:.7px;color:#c1d4df}
-.horizon-ui #freeFlightSetup #freeAtmosphere .choice-row{max-width:none;gap:6px;margin:0 16px}
-.horizon-ui #freeFlightSetup #freeAtmosphere .choice-row button{min-width:0;min-height:44px;padding:8px 4px;font-size:14px;color:#dbe7ef;background:#0d202e;border:1px solid #8ba5b746}
-.horizon-ui #freeFlightSetup #freeAtmosphere .choice-row button[aria-pressed="true"]{background:#e6c77f;color:#182b37;border-color:#f1cf82;font-weight:600}
-.horizon-ui #freeFlightSetup #freeAtmosphere .weather-card{height:112px;min-height:112px;min-width:0}
-.horizon-ui #freeFlightSetup #freeAtmosphere .weather-card span{font-size:15px;bottom:10px;color:white;text-align:center}
-.horizon-ui #freeFlightSetup #freeAtmosphere .weather-card[aria-pressed="true"]{border:2px solid #f1cf82;box-shadow:0 0 0 2px #f1cf8222}
+.horizon-ui #freeFlightSetup #freeAtmosphere{
+  align-self:stretch;margin:0;padding:clamp(12px,1.5vw,20px);border:1px solid #f1cf8270;border-radius:10px;
+  background:linear-gradient(155deg,#274355,#112533 70%);box-shadow:0 12px 28px #06152155;
+}
+#flightConditionsHeading{
+  margin:0;font:650 clamp(25px,2.4vw,34px)/1.1 var(--font-game);letter-spacing:-.035em;color:#fff4d9;
+}
+.flight-condition-group{margin-top:16px}
+.flight-condition-group h3{margin:0 0 8px;font-size:14px;font-weight:600;line-height:1.25;color:#d4e2eb}
+.flight-time-options,.flight-weather-options{display:grid;gap:8px}
+.flight-time-options{grid-template-columns:repeat(4,minmax(0,1fr))}
+.flight-weather-options{grid-template-columns:repeat(6,minmax(0,1fr))}
+.flight-condition-group button{
+  min-width:0;border:1px solid #9bb9cd66;border-radius:7px;
+  font:650 15px/1.2 var(--font-game);color:#fff;text-align:center;
+}
+.flight-time-options button{
+  min-height:56px;padding:26px 2px 6px;font-size:14px;
+  background:
+    linear-gradient(0deg,#0b192bf5,transparent 58%),
+    radial-gradient(circle at 50% var(--sun-height),var(--sun-color) 0 5px,transparent 5.5px),
+    linear-gradient(var(--sky-top),var(--sky-bottom));
+}
+.flight-time-options [data-choice="morning"]{--sun-height:31%;--sun-color:#ffe8b1;--sky-top:#536e98;--sky-bottom:#d19476}
+.flight-time-options [data-choice="day"]{--sun-height:23%;--sun-color:#fff1b6;--sky-top:#24658f;--sky-bottom:#8bbfd7}
+.flight-time-options [data-choice="evening"]{--sun-height:40%;--sun-color:#ffd985;--sky-top:#51456d;--sky-bottom:#ba694c}
+.flight-time-options [data-choice="night"]{
+  background:radial-gradient(circle at calc(50% + 3px) 25%,#172849 0 5px,transparent 5.5px),
+    radial-gradient(circle at 50% 30%,#e0e9fb 0 5px,transparent 5.5px),linear-gradient(#172849,#0b192b);
+}
+.flight-weather-card{position:relative;grid-column:span 2;display:grid;align-items:end;min-height:clamp(88px,8vw,104px);padding:0;overflow:hidden;isolation:isolate;background:#142b3b}
+.flight-weather-card:nth-child(n+4){grid-column:span 3}
+.flight-weather-card img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover}
+.flight-weather-card::before{content:'';position:absolute;inset:20% 0 0;z-index:-1;background:linear-gradient(transparent,#081622ee)}
+.flight-weather-card span{padding:0 4px 9px}
+.flight-weather-card[data-choice="partly"] img{filter:saturate(.8) brightness(.84)}
+.flight-weather-card[data-choice="rain"] img{filter:brightness(.7) saturate(.8)}
+.flight-weather-card[data-choice="rain"]::before{
+  inset:0;background:linear-gradient(transparent 25%,#081622ee),
+    repeating-linear-gradient(109deg,transparent 0 16px,#d2e7fa46 17px,transparent 18px 30px);
+}
+.flight-condition-group button:hover{border-color:#e4edf2}
+.flight-condition-group button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:#ffe3a2}
+.flight-condition-group button:focus-visible{outline:2px solid white;outline-offset:3px}
 .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] .menu-footer{gap:18px;min-height:88px;padding:14px 28px}
 .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] #flightSummary{display:block!important;flex:1;min-width:0}
 .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] #flightSummary .summary-label{font-size:10px;margin-bottom:5px;color:#adc2d1}
@@ -73,13 +107,11 @@
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] #locationStep>.location-heading{margin-bottom:16px}
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] .location-heading h1{font-size:34px;margin-bottom:5px}
   .horizon-ui #freeFlightSetup .free-destination-panel{padding:16px}
-  .horizon-ui #freeFlightSetup .location-search{margin-bottom:15px}
   .horizon-ui #freeFlightSetup .location-card{height:116px;min-height:116px}
   .horizon-ui #freeFlightSetup #selectedLocationPanel{min-height:72px;padding:13px 16px}
-  .horizon-ui #freeFlightSetup #freeAtmosphere .weather-card{height:102px;min-height:102px}
 }
 @media(max-width:1100px){
-  .horizon-ui #freeFlightSetup{grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+  .horizon-ui #freeFlightSetup{gap:16px}
   .horizon-ui #freeFlightSetup .free-destination-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] #flightSummary{display:none!important}
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] .menu-status{margin-right:auto}
@@ -89,10 +121,10 @@
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] .setup-steps-nav{gap:9px;margin-bottom:17px}
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] .location-heading h1{font-size:34px}
   .horizon-ui #freeFlightSetup{grid-template-columns:1fr;gap:16px}
-  .horizon-ui #freeFlightSetup .free-destination-panel{padding:16px}
+  .horizon-ui #freeFlightSetup .free-destination-panel{grid-column:1;grid-row:2;padding:16px}
   .horizon-ui #freeFlightSetup .free-destination-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .horizon-ui #freeFlightSetup .location-card{height:136px;min-height:136px}
-  .horizon-ui #freeFlightSetup .free-flight-sidebar{display:grid;grid-template-columns:1fr}
+  .horizon-ui #freeFlightSetup .free-flight-sidebar{grid-column:1;grid-row:1}
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] .menu-footer{display:flex;flex-wrap:wrap;padding:12px 16px;gap:12px;min-height:82px}
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] .menu-status{display:none}
   .horizon-ui .game-menu[data-step="3"][data-game-mode="free"] #locationBack{margin-right:auto;padding:10px 4px}
@@ -106,6 +138,7 @@
   .horizon-ui #freeFlightSetup .location-search-row input{font-size:14px;padding:10px}
   .horizon-ui #freeFlightSetup #locationSearchButton{padding:10px;font-size:14px}
 }
-
-/* Four weather choices remain readable on narrow screens. */
-@media(max-width:600px){.horizon-ui #freeFlightSetup #freeAtmosphere .choice-row[aria-label="Počasí"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){
+  .flight-time-options{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.25fr) minmax(0,1fr);gap:6px}
+  .flight-time-options button{font-size:13px}
+}

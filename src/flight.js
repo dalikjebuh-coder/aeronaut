@@ -70,7 +70,7 @@ export function stepFlight(s, input, dt) {
   const t=s.elapsed;
   const gust=(s.gustStrength||0)*(.5+.5*Math.sin(t*.43))**2;
   const shake=s.engineFailure?1:0;
-  const yaw=s.engineFailure==='right'?s.enginePower*2.6*RAD:0;
+  const yaw=s.engineFailure==='right'?s.enginePower*2.6*RAD*(1-(s.yawTrim??0)):0;
   s.gustIntensity=gust;
   const targetRoll=clamp((input.roll||0)*profile.maxBank+(gust*16*Math.sin(t*2.9)+shake*5*Math.sin(t*7.1)),-profile.maxBank,profile.maxBank)*RAD;
   const previousRoll=s.roll;

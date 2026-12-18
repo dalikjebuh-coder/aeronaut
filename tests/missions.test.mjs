@@ -40,7 +40,7 @@ test('changing mission rebuilds Cesium gate geometry and removes the previous ro
   for(const mission of MISSIONS){
     const oldIds=source.entities.values.map(entity=>entity.id);
     race.setRoute(mission.route);source.setRoute(mission.route);
-    const count=mission.route.gates.length;
+    const count=mission.route.gates.filter(g=>!g.hidden).length;
     assert.equal(source.entities.values.length,1+count*2+(mission.route.objective?.stop?2:0)+(mission.route.objective?.type==='sightseeing'?count:mission.route.objective?.type==='landing'?mission.route.gates.filter(g=>['landing','touch-and-go'].includes(g.kind)).length:0));
     assert.ok(source.entities.values.every(entity=>!oldIds.includes(entity.id)));
     const path=source.entities.values[0].polyline.positions.getValue(C.JulianDate.now());
@@ -137,7 +137,7 @@ test('mission result shows the flown stars and next flight while paused',()=>{
   const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8'),elements=new Map(),calls=[];
   const stars=Array.from({length:3},()=>({dataset:{}}));
   const $=id=>{if(!elements.has(id))elements.set(id,{hidden:true,dataset:{},classList:{toggle(){},remove(){},add(){}},setAttribute(){},querySelectorAll:()=>stars,focus(){calls.push('focus:'+id);},offsetWidth:520});return elements.get(id);};
-  const context=vm.createContext({$,starsForMedal,MEDAL_NAMES:{bronze:'Bronz',silver:'Stříbro',gold:'Zlato'},getMission,pauseFlight:value=>calls.push('pause:'+value),currentMission:()=>getMission('brno-landing')});
+  const context=vm.createContext({$,engineAudio:{celebrate(){}},starsForMedal,MEDAL_NAMES:{bronze:'Bronz',silver:'Stříbro',gold:'Zlato'},getMission,pauseFlight:value=>calls.push('pause:'+value),currentMission:()=>getMission('brno-landing')});
   vm.runInContext(app.slice(app.indexOf('function showMissionResult('),app.indexOf('function syncControls(')),context);
   vm.runInContext(`showMissionResult({reward:{medal:'gold',rankUp:false,saved:true,newMissions:['brno-discovery'],nextMissionId:'brno-discovery'}})`,context);
   assert.equal($('missionResult').hidden,false);

@@ -6,12 +6,13 @@ import {TASK_MISSIONS} from './task-missions.js';
 import {RUNWAY_MISSIONS} from './runway-missions.js';
 import {EXPEDITION_MISSIONS} from './expedition-missions.js';
 
+import {flight417} from './flight417.js';
 const firstTakeoff=RUNWAY_MISSIONS.find(mission=>mission.id==='first-takeoff');
 export const RETIRED_RUNWAY_MISSIONS=RUNWAY_MISSIONS.filter(mission=>mission!==firstTakeoff);
 
 // Briefing ratings describe the published missions, independently of medals.
 const introMissions=new Set(['first-takeoff','brno-discovery']);
-const advancedMissions=new Set(['sf','paris','nyc','everest','matterhorn','grandcanyon','canyon-patrol','madeira','gibraltar','sfo-arrival','innsbruck','queenstown','santos-dumont','cape-peninsula','monument-valley','iguazu']);
+const advancedMissions=new Set(['flight417','sf','paris','nyc','everest','matterhorn','grandcanyon','canyon-patrol','madeira','gibraltar','sfo-arrival','innsbruck','queenstown','santos-dumont','cape-peninsula','monument-valley','iguazu']);
 
 // Designed game routes: approximate landmark positions, heights in WGS84 metres.
 export const MISSIONS=[
@@ -42,7 +43,7 @@ export const MISSIONS=[
     {name:'Socha svobody · CÍL',lat:40.6892,lon:-74.0445}]}},
   ...WORLD_MISSIONS,
   ...TASK_MISSIONS,
-  firstTakeoff,
+  firstTakeoff,flight417,
   ...EXPEDITION_MISSIONS
 ].map(mission=>({...mission,difficultyStars:introMissions.has(mission.id)?1:advancedMissions.has(mission.id)?3:2,
   route:mission.taskVariants?.easy||mission.route,location:mission.location||LOCATIONS.find(place=>place.id===mission.place)}));
@@ -54,7 +55,7 @@ export function getMission(id,level='easy',model='highWing'){
 export function getPlayableMission(id,model){
   const lesson=['first-takeoff','brno-landing','brno-discovery'].includes(id);
   const mission=getMission(id,lesson?'easy':id==='brno'?'normal':'hard',model);
-  if(lesson||RETIRED_RUNWAY_MISSIONS.some(item=>item.id===id))return mission;
+  if(mission.route.emergency||lesson||RETIRED_RUNWAY_MISSIONS.some(item=>item.id===id))return mission;
   return{...mission,route:challengeRoute(mission,model)};
 }
 export const missionStart=mission=>({...mission.route.groundStart||routeStart(mission.route),name:mission.location.name+' · '+mission.title});

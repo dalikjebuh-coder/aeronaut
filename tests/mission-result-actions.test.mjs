@@ -26,15 +26,15 @@ function setup(onGround){
   return {context,state,race,$,events};
 }
 
-test('result keeps one career action and quiet retry, mission list, and free-flight actions',()=>{
+test('result pairs next mission or mission list with free flight',()=>{
   const html=fs.readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
-  const actions=html.match(/<div class="mission-result-actions">(.*?)<\/div><\/div>/s)[1];
+  const actions=html.match(/<div id="resultActions" class="mission-result-actions">(.*?)<\/div><\/div>/s)[1];
   assert.deepEqual([...actions.matchAll(/<button id="([^"]+)"[^>]*>([^<]+)<\/button>/g)].map(m=>[m[1],m[2]]),[
     ['resultNext','Další mise'],
-    ['resultRetry','Zkusit znovu'],['resultMenu','Zpět na mise'],['resultContinue','Volný let']
+    ['resultMenu','Zpět na mise'],['resultContinue','Pokračovat ve volném letu']
   ]);
   assert.match(app,/\$\('resultContinue'\)\.onclick=continueFreeFlight/);
-  assert.match(app,/\$\('resultRetry'\)\.onclick=restart/);
+  assert.doesNotMatch(html,/id="resultRetry"/);
   assert.match(app,/\$\('resultMenu'\)\.onclick=\(\)=>\{endFlight\(\);setMenuStep\(3\);\}/);
   assert.match(app,/\$\('resultNext'\)\.onclick=/);
   const result=html.match(/<div id="missionResult"[\s\S]*?<div id="pauseOverlay"/)[0];
@@ -44,13 +44,14 @@ test('result keeps one career action and quiet retry, mission list, and free-fli
 test('result shows the flown grade, a real promotion, and only a newly unlocked mission',()=>{
   const values=new Map(),store={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),key:i=>[...values.keys()][i]??null,get length(){return values.size;}};
   for(const id of CAREER_IDS.slice(0,4))recordMissionCompletion(id,store);
-  const mission=getMission('prague'),first=recordMissionResult(mission,'highWing',9999,store);
+  let mission=getMission('prague');
+  const first=recordMissionResult(mission,'highWing',9999,store);
   const stars=Array.from({length:3},()=>({dataset:{}})),elements=new Map();
   const $=id=>{
     if(!elements.has(id))elements.set(id,{hidden:false,textContent:'',dataset:{},classList:{toggle(){},remove(){},add(){}},setAttribute(name,value){this[name]=value;},querySelectorAll:()=>stars,focus(){this.focused=true;},offsetWidth:520});
     return elements.get(id);
   };
-  const context=vm.createContext({$,pauseFlight(){},currentMission:()=>mission,starsForMedal,MEDAL_NAMES,getMission});
+  const context=vm.createContext({$,engineAudio:{celebrate(){}},AIRCRAFT:{airliner:{name:"Boeing 787"},lowWing:{name:"Citation"},fighter:{name:"Super Hornet"}},isAircraftUnlocked:()=>true,pauseFlight(){},currentMission:()=>mission,starsForMedal,MEDAL_NAMES,getMission});
   const code=app.slice(app.indexOf('function showMissionResult('),app.indexOf('function syncControls('));
   vm.runInContext(code,context);
   context.reward=first;vm.runInContext('showMissionResult({reward})',context);
@@ -59,23 +60,46 @@ test('result shows the flown grade, a real promotion, and only a newly unlocked 
   assert.equal($('resultPromotion').hidden,false);
   assert.equal($('resultPromotionTitle').textContent,'Pilot');
   assert.equal($('resultRankInsignia').src,'/images/rank-1.svg');
-  assert.equal($('resultUnlocks').textContent,'Odemčena mise: Ranní Fudži');
+  assert.equal($('resultPlane').hidden,false);
+  function checkUnlock(model,name){
+    assert.equal($('resultPlane').hidden,false);
+    assert.equal($('resultPlaneLabel').textContent,'NOVÉ LETADLO ODEMČENO');
+    assert.equal($('resultPlaneName').textContent,name);
+    assert.equal($('resultPlaneHint').textContent,'Vyber si ho v další misi.');
+    assert.equal($('resultPlaneImage').src,`/images/aircraft-${model}-thumb-v1.jpg`);
+    assert.ok(fs.existsSync(new URL('../src'+$('resultPlaneImage').src,import.meta.url)));
+  }
+  checkUnlock('airliner','Boeing 787');
+  assert.equal($('resultUnlocks').hidden,true);
   assert.equal($('resultNext').textContent,'Další mise: Ranní Fudži →');
   assert.equal($('resultNext').focused,true);
+  assert.equal($('resultMenu').hidden,true);
   const replay=recordMissionResult(mission,'highWing',0,store);
   context.reward=replay;vm.runInContext('showMissionResult({reward})',context);
   assert.deepEqual(stars.map(star=>star.dataset.earned),['true','true','true']);
   assert.equal($('resultPromotion').hidden,true);
   assert.equal($('resultUnlocks').hidden,true);
   assert.equal($('resultNext').hidden,false);
+  assert.equal($('resultPlane').hidden,true);
+  for(const id of CAREER_IDS.slice(5)){
+    mission=getMission(id);
+    context.reward=recordMissionResult(mission,'highWing',9999,store);
+    vm.runInContext('showMissionResult({reward})',context);
+    if(context.reward.newAircraft.includes('fighter'))break;
+    assert.equal($('resultPlane').hidden,true);
+  }
+  checkUnlock('fighter','Super Hornet');
+  context.reward=recordMissionResult(mission,'highWing',9999,store);
+  vm.runInContext('showMissionResult({reward})',context);
+  assert.equal($('resultPlane').hidden,true);
 });
 
 test('next and back actions open the intended mission screens',()=>{
   const elements=new Map(),events=[],$=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);};
-  const context=vm.createContext({$,continueFreeFlight(){},restart(){},endFlight(){events.push('end')},setMenuStep(step){events.push(['step',step])},chooseMission(id,options){events.push(['mission',id,options.showBriefing])},missionProgress:()=>({nextMissionId:'fuji'})});
+  const context=vm.createContext({$,continueFreeFlight(){},restart(){},endFlight(){events.push('end')},setMenuStep(step){events.push(['step',step])},chooseMission(id,options){events.push(['mission',id,options?.showBriefing])},missionProgress:()=>({nextMissionId:'fuji'})});
   const code=app.slice(app.indexOf("$('resultContinue').onclick="),app.indexOf("$('photoButton').onclick="));
   vm.runInContext(code,context);
-  $('resultNext').onclick();assert.deepEqual(events,['end',['step',3],['mission','fuji',true]]);
+  $('resultNext').onclick();assert.deepEqual(events,['end',['step',3],['mission','fuji',undefined]]);
   events.length=0;$('resultMenu').onclick();assert.deepEqual(events,['end',['step',3]]);
 });
 

@@ -21,7 +21,7 @@ function stateAt(route,index,along,elapsed,model='highWing'){
     altitude:route.gates[index].altitude,elapsed,model,heading:(route.objective.heading??0)*RAD,speed:aircraftProfile(model).landingMin+1,verticalSpeed:-1,pitch:0,roll:0,onGround:false};
 }
 test('twelve world expeditions have local destination photographs, attribution and saved career rewards',()=>{
-  assert.equal(EXPEDITION_MISSIONS.length,12);assert.equal(MISSIONS.length,28);
+  assert.equal(EXPEDITION_MISSIONS.length,12);assert.equal(MISSIONS.length,29);
   const store=storage();
   assert.ok(EXPEDITION_MISSIONS.every(m=>!missionProgress(store).unlocked.has(m.id)));
   for(const id of CAREER_IDS)recordMissionCompletion(id,store);
